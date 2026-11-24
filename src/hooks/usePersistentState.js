@@ -159,6 +159,7 @@ export function usePersistentState(currentDate) {
   const [clientes,   setClientes]   = useState(() => lsRead("clientes") || [])
   const [gastos,     setGastos]     = useState(() => lsRead("gastos") || [])
   const [sueldos,    setSueldos]    = useState(() => lsRead("sueldos") || {})
+  const [stock, setStock] = useState(() => lsRead("stock") || [])
   const [todoTasks,  setTodoTasks]  = useState(() => lsRead("todo_tasks") || [])
   const [todoHistory, setTodoHistory] = useState(() => lsRead("todo_history") || [])
 
@@ -174,7 +175,7 @@ export function usePersistentState(currentDate) {
 
   // Referencia al estado más reciente para validar dirtyKeys tras peticiones asíncronas
   const latestStateRef = useRef({})
-  latestStateRef.current = { allData, allArqueos, config, clientes, gastos, sueldos, todoTasks, todoHistory }
+  latestStateRef.current = { allData, allArqueos, config, clientes, gastos, sueldos, stock, todoTasks, todoHistory }
 
   // ── 1. Initial Load & Realtime Subscription ────────────────────────────────
   useEffect(() => {
@@ -201,6 +202,7 @@ export function usePersistentState(currentDate) {
             if (row.id === "clientes") setClientes(row.data)
             if (row.id === "gastos")   setGastos(row.data)
             if (row.id === "sueldos")  setSueldos(row.data)
+            if (row.id === "stock") setStock(row.data)
             if (row.id === "todo_tasks") setTodoTasks(row.data)
             if (row.id === "todo_history") setTodoHistory(row.data)
           }
@@ -297,6 +299,7 @@ export function usePersistentState(currentDate) {
           if (row.id === "clientes") setClientes(row.data)
           if (row.id === "gastos")   setGastos(row.data)
           if (row.id === "sueldos")  setSueldos(row.data)
+            if (row.id === "stock") setStock(row.data)
           if (row.id === "todo_tasks") setTodoTasks(row.data)
           if (row.id === "todo_history") setTodoHistory(row.data)
           if (row.id.startsWith("day:")) {
@@ -504,6 +507,7 @@ export function usePersistentState(currentDate) {
       check("clientes", clientes)
       check("gastos", gastos)
       check("sueldos", sueldos)
+      check("stock", stock)
       check("todo_tasks", todoTasks)
       check("todo_history", todoHistory)
       Object.keys(allData).forEach(date => check(`day:${date}`, allData[date]))
@@ -528,6 +532,7 @@ export function usePersistentState(currentDate) {
             else if (id === "clientes") currentLocalVal = latest.clientes
             else if (id === "gastos") currentLocalVal = latest.gastos
             else if (id === "sueldos") currentLocalVal = latest.sueldos
+            else if (id === "stock") currentLocalVal = latest.stock
             else if (id === "todo_tasks") currentLocalVal = latest.todoTasks
             else if (id === "todo_history") currentLocalVal = latest.todoHistory
             else if (id.startsWith("day:")) {
@@ -549,7 +554,7 @@ export function usePersistentState(currentDate) {
       }
     }, 400)
     return () => clearTimeout(saveTimer)
-  }, [allData, allArqueos, config, clientes, gastos, sueldos, todoTasks, todoHistory, loaded])
+  }, [allData, allArqueos, config, clientes, gastos, sueldos, stock, todoTasks, todoHistory, loaded])
 
   // ── 4. Exposed Setters ─────────────────────────────────────────────────────
   const setAppointments = (updater) => {
@@ -740,6 +745,8 @@ export function usePersistentState(currentDate) {
     setSueldos(updater)
   }
 
+  const setStockUser = (updater) => { dirtyKeys.current.add("stock"); setStock(updater) }
+
   const setTodoTasksUser = (updater) => {
     dirtyKeys.current.add("todo_tasks")
     setTodoTasks(updater)
@@ -787,6 +794,11 @@ export function usePersistentState(currentDate) {
       tasks.push({ id: "sueldos", data: backupData.sueldos, updated_at: new Date().toISOString() })
       setSueldos(backupData.sueldos)
       lsWrite("sueldos", backupData.sueldos)
+    }
+    if (Array.isArray(backupData.stock)) {
+      tasks.push({ id: "stock", data: backupData.stock, updated_at: new Date().toISOString() })
+      setStock(backupData.stock)
+      lsWrite("stock", backupData.stock)
     }
     if (backupData.todoTasks && Array.isArray(backupData.todoTasks)) {
       tasks.push({ id: "todo_tasks", data: backupData.todoTasks, updated_at: new Date().toISOString() })
@@ -844,6 +856,7 @@ export function usePersistentState(currentDate) {
     clientes,  setClientes: setClientesUser,
     gastos,    setGastos: setGastosUser,
     sueldos,   setSueldos: setSueldosUser,
+    stock, setStock: setStockUser,
     todoTasks, setTodoTasks: setTodoTasksUser,
     todoHistory, setTodoHistory: setTodoHistoryUser,
     remoteEdits, broadcastEditing,

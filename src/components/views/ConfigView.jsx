@@ -8,7 +8,7 @@ import { DEFAULT_WA_REMINDER_TEMPLATE, generateReminderMessage } from "../../uti
 
 // ─── Config View ──────────────────────────────────────────────────────────────
 
-export default function ConfigView({ planillaRamas = ["manos"], config, setConfig, allData, gastos, sueldos, clientes, todoTasks = [], todoHistory = [], onLogout, restoreBackup }) {
+export default function ConfigView({ planillaRamas = ["manos"], config, setConfig, allData, gastos, sueldos, stock = [], clientes, todoTasks = [], todoHistory = [], onLogout, restoreBackup }) {
   const [seccion, setSeccion] = useState("empresa");
   const [waPreviewDay, setWaPreviewDay] = useState("manana")
   const [emojiPicker,  setEmojiPicker]  = useState(null)
@@ -1814,7 +1814,7 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
           <CfgField label="💾 Backup de datos">
             <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
               <button onClick={() => {
-                const data = { allData, gastos, sueldos, config, clientes, todoTasks, todoHistory, exportedAt: new Date().toISOString() }
+                const data = { allData, gastos, sueldos, stock, config, clientes, todoTasks, todoHistory, exportedAt: new Date().toISOString() }
                 const blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" })
                 const url  = URL.createObjectURL(blob)
                 const a    = document.createElement("a")

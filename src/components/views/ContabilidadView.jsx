@@ -1,3 +1,4 @@
+import StockPanel from "./StockPanel.jsx"
 import SalaryPanel from "./SalaryPanel.jsx"
 import { salaryReceiptAppointment } from "../../utils/salaryReceiptMessage.js"
 import { incrementalAccountingIndex, incrementalBillingComparison, incrementalDayDetail } from "../../utils/incrementalAccounting.js"
@@ -52,9 +53,9 @@ function useAccountingMemo(scope, key, calculate, dependencies) {
 }
 
 export default function ContabilidadView({
-  allData, professionals, comisionPct, services, config, gastos, setGastos,
+  allData, professionals, comisionPct, services, config, setConfig, gastos, setGastos,
   gastoModal, setGastoModal, gastoForm, setGastoForm, editGastoId, setEditGastoId,
-  sueldos, setSueldos, sueldoPeriod, setSueldoPeriod,
+  sueldos, setSueldos, stock, setStock, sueldoPeriod, setSueldoPeriod,
   contPeriod, setContPeriod, contFrom, setContFrom, contTo, setContTo,
 }) {
   const safeServices = services || []
@@ -1004,7 +1005,7 @@ export default function ContabilidadView({
   }
 
 
-  const TABS = [{ id:"resumen", label:"📊 Resumen" }, { id:"diario", label:"📅 Detalle Diario" }, { id:"gastos", label:"💸 Gastos" }, { id:"sueldos", label:"👩 Sueldos" }]
+  const TABS = [{ id:"resumen", label:"📊 Resumen" }, { id:"diario", label:"📅 Detalle Diario" }, { id:"gastos", label:"💸 Gastos" }, { id:"sueldos", label:"👩 Sueldos" }, { id:"stock", label:"📦 Stock" }]
 
   return (
     <div style={{ width:"100%", maxWidth:1440, margin:"0 auto", padding: isDesktop ? "20px 24px 160px" : "14px 12px 140px", boxSizing:"border-box", overflowX: "hidden" }}>
@@ -1090,7 +1091,7 @@ export default function ContabilidadView({
         ))}
       </div>
 
-        {seccion !== "sueldos" && <div className="accounting-period-controls" style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
+        {seccion !== "sueldos" && seccion !== "stock" && <div className="accounting-period-controls" style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
           {[["dia","Hoy"],["semana","Semana"],["mes","Mes"],["anual","Anual"],["todo","Todo"],["custom","Custom"]].map(([id,label]) => (
             <button key={id} onClick={()=>setContPeriod(id)} style={{ padding:"5px 14px", borderRadius:20, border:`1.5px solid ${contPeriod===id?C.green:C.border}`, background:contPeriod===id?`linear-gradient(135deg,${C.green},${C.greenLight})`:C.white, color:contPeriod===id?"#fff":C.textSoft, fontSize:10, cursor:"pointer", fontFamily:"Georgia,serif", transition:"all .15s" }}>{label}</button>
           ))}
@@ -1112,7 +1113,7 @@ export default function ContabilidadView({
         )}
 
         {/* Date Navigator Pill */}
-        {seccion !== "sueldos" && ["dia", "semana", "mes", "anual"].includes(contPeriod) && (
+        {seccion !== "sueldos" && seccion !== "stock" && ["dia", "semana", "mes", "anual"].includes(contPeriod) && (
           <div className="accounting-date-nav" style={{ display: "flex", alignItems: "center", gap: 10, background: C.cream, borderRadius: 20, padding: "3px 12px", border: `1px solid ${C.border}`, boxShadow: "0 2px 6px rgba(0,0,0,0.02)" }}>
             <button onClick={() => { setContOffset(p => p - 1); playClickSound(); }} style={{ background: "transparent", border: "none", color: C.green, fontSize: 14, fontWeight: "bold", cursor: "pointer", padding: "0 4px", fontFamily: "Georgia,serif" }}>‹</button>
             <span style={{ display: "inline-block", width: 130, fontSize: 11, color: C.text, fontWeight: "bold", textAlign: "center", fontFamily: "Georgia,serif", whiteSpace: "nowrap" }}>
@@ -2328,6 +2329,7 @@ export default function ContabilidadView({
         </div>
       )}
 
+      {seccion === "stock" && <StockPanel stock={stock} setStock={setStock} config={config} setConfig={setConfig} />}
       {/* ── SUELDOS ── */}
       {seccion==="sueldos" && (
         <div>
