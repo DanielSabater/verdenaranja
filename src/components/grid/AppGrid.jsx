@@ -315,7 +315,7 @@ function ApptCard({
                 ? overdueStyle.background
                 : `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='14' fill='%23e8793a' opacity='0.08' text-anchor='middle' dominant-baseline='middle' transform='rotate(-20 30 30)'%3E🕒%3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.orangePale},#fde8d4)`,
         border: appt.isBlocked
-          ? (config.gridStyle === "classic" ? `1px dashed rgba(${rgbString}, ${alphas.border})` : `1.5px dashed rgba(${rgbString}, ${alphas.border})`)
+          ? ((config.gridStyle === "classic" || config.gridStyle === "rounded") ? `1px dashed rgba(${rgbString}, ${alphas.border})` : `1.5px dashed rgba(${rgbString}, ${alphas.border})`)
           : appt.isNote
             ? "1.5px solid #ffe066"
             : isResizeStart
@@ -671,6 +671,8 @@ export function AppGrid({
   const theadRef = useRef(null)
   const scrollSpeedRef = useRef(0)
   const animFrameRef = useRef(null)
+  const isRoundedGrid = config.gridStyle === "rounded"
+  const usesClassicGrid = config.gridStyle === "classic" || isRoundedGrid
   const isLiquid = config?.liquidGlass ?? true
 
   // ── Portapapeles y detección de celda bajo cursor para atajos Ctrl+C / Cmd+C, etc. ──
@@ -1323,6 +1325,7 @@ export function AppGrid({
         <table style={{
           marginTop: 0,
           borderCollapse: "collapse",
+          background: isRoundedGrid ? C.white : undefined,
           tableLayout: "fixed",
           width: "100%",
           minWidth: (isMobile && isLandscape)
@@ -1438,7 +1441,7 @@ export function AppGrid({
           {HOURS.map((hour, hIdx) => {
             const isHighlighted = highlightedHour === hour
             return (
-              <tr key={hour} data-hour={hour} className={isHighlighted ? "row-highlight-flash" : ""} style={{ background: config.gridStyle === "classic" ? (hIdx % 2 === 0 ? C.white : C.cream) : "transparent", height: 100 }}>
+              <tr key={hour} data-hour={hour} className={isHighlighted ? "row-highlight-flash" : ""} style={{ background: isRoundedGrid ? C.white : usesClassicGrid ? (hIdx % 2 === 0 ? C.white : C.cream) : "transparent", height: 100 }}>
               {/* Hour Cell */}
               {(() => {
                 const isActive = activeHour === hour
@@ -1579,11 +1582,11 @@ export function AppGrid({
                 return (
                   <td key={`${currentDate}-${prof.id}`} className={appt ? "grid-occupied-cell" : (!isSchedBlocked && !draggingKey && !resizePreview ? "grid-empty-cell" : undefined)} data-prof-id={prof.id} data-hour={hour} rowSpan={effectiveSpan}
                     style={{
-                      padding: appt || isSchedBlocked ? 2 : config.gridStyle === "classic" ? 3 : "5px 6px",
+                      padding: appt || isSchedBlocked || isRoundedGrid ? 2 : usesClassicGrid ? 3 : "5px 6px",
                       height: (appt || isSchedBlocked) ? `${effectiveSpan * 100}px` : 100,
                       verticalAlign: "middle",
-                      border: config.gridStyle === "classic" ? `1px solid ${C.border}` : "none",
-                      background: config.gridStyle === "classic" ? cellBg : (cellBg || "transparent"),
+                      border: usesClassicGrid ? `1px solid ${isRoundedGrid ? "transparent" : C.border}` : "none",
+                      background: usesClassicGrid ? cellBg : (cellBg || "transparent"),
                       transition: "background .12s",
                       cursor: appt ? "grab" : (isSchedBlocked ? "default" : (draggingKey ? "default" : (isEditingRemote ? "not-allowed" : "pointer"))),
                       position: "relative",
@@ -1707,7 +1710,7 @@ export function AppGrid({
                                 : isSelectedForMultiPay
                                   ? `2px solid #16a34a`
                                   : (appt.isBlocked
-                                  ? (config.gridStyle === "classic" ? `1px dashed rgba(${rgbString}, ${alphas.border})` : `1.5px dashed rgba(${rgbString}, ${alphas.border})`)
+                                  ? (usesClassicGrid ? `1px dashed rgba(${rgbString}, ${alphas.border})` : `1.5px dashed rgba(${rgbString}, ${alphas.border})`)
                                   : appt.isNote
                                     ? "1.5px solid #ffe066"
                                     : isResizeStart
@@ -1943,7 +1946,7 @@ export function AppGrid({
                               rgba(${rgbString}, ${alphas.a2}) 10px,
                               rgba(${rgbString}, ${alphas.a2}) 20px
                             )`,
-                            border: config.gridStyle === "classic"
+                            border: usesClassicGrid
                               ? `1px dashed rgba(${rgbString}, ${alphas.border})`
                               : `1.5px dashed rgba(${rgbString}, ${alphas.border})`,
                             padding: "6px 7px 6px",
@@ -2007,9 +2010,10 @@ export function AppGrid({
                         </div>
                       )
                     })() : (
-                      config.gridStyle === "classic" ? (
-                        <div style={{
-                          height: 42, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center",
+                      usesClassicGrid ? (
+                        <div className={isRoundedGrid ? "grid-empty-slot" : undefined} style={{
+                          height: isRoundedGrid ? "100%" : 42, borderRadius: isRoundedGrid ? 9 : 7,
+                          display: "flex", alignItems: "center", justifyContent: "center",
                           color: isTarget && dropValid ? (dropTarget?.willTruncate ? "#d97706" : C.green) : (isTarget ? "#e06060" : C.textSoft),
                           fontSize: isTarget ? (dropTarget?.willTruncate ? 12 : 22) : 10,
                           fontWeight: isTarget && dropTarget?.willTruncate ? "bold" : "normal",

@@ -1478,8 +1478,12 @@ select {
   .comparison-in-progress-pulse { animation: none; opacity: .12; }
 }
 
-/* El resaltado solo se aplica mientras la celda está libre y bajo el puntero. */
-.grid-empty-cell:hover:not(:has(.appt-card)) { background: #e8f5eb !important; }
+.grid-empty-slot {
+  background: rgba(58, 125, 68, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(58, 125, 68, 0.09);
+}
+.grid-empty-cell:hover > .grid-empty-slot { background: #e8f5eb; }
+.grid-empty-cell:hover:not(:has(.appt-card, .grid-empty-slot)) { background: #e8f5eb !important; }
 /* Occupying a cell clears its previous hover immediately, including during native drops. */
 .grid-occupied-cell { background: transparent !important; transition: none !important; }
 
