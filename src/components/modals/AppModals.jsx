@@ -7,6 +7,7 @@ import { getApptClientPhone, formatWaNumber, generateReminderMessage, openWhatsA
 import { fmtDate, todayKey } from "../../utils/dates.js"
 import { useIsMobile } from "../../hooks/useIsMobile.js"
 import { orderAppointmentServices } from "../../utils/appointmentServiceOrder.js"
+import { pastedArgentineMoney } from "../../utils/argentineMoney.js"
 import { appointmentClientSuggestions, savedClientForValue, addClientDraft, clientSuggestionDetails } from "../../utils/appointmentClientSuggestions.js"
 import { RescheduleContent } from "./RescheduleModal.jsx"
 
@@ -108,6 +109,46 @@ function ChosenServiceRow({ group, onIncrease, onDecrease }) {
   )
 }
 
+
+const paymentAmountFormat = new Intl.NumberFormat("es-AR", { useGrouping: "always", maximumFractionDigits: 20 })
+
+function PaymentAmountInput({ label, value, onChange, style, placeholder, accent }) {
+  const [draft, setDraft] = useState(null)
+  const amount = Number(value) || 0
+  const adjust = delta => {
+    setDraft(null)
+    onChange(String(Math.max(0, amount + delta)))
+  }
+  const edit = text => {
+    if (!/^-?\d*(,\d*)?$/.test(text)) return
+    setDraft(text)
+    onChange(/\d/.test(text) ? text.replace(",", ".").replace(/\.$/, "") : "")
+  }
+
+  return (
+    <div className="payment-amount-input" style={{ "--payment-amount-accent": accent }}>
+      <button type="button" aria-label={`Restar 1.000 pesos a ${label}`} onClick={() => adjust(-1000)} disabled={amount <= 0}>−</button>
+      <div className="payment-amount-field">
+        <span aria-hidden="true">$</span>
+        <input type="text" inputMode="decimal" aria-label={label}
+          value={draft ?? (value === "" || value == null ? "" : paymentAmountFormat.format(amount))}
+          onFocus={() => setDraft(String(value ?? "").replace(".", ","))}
+          onBlur={() => setDraft(null)}
+          onChange={event => edit(event.target.value)}
+          onPaste={event => {
+            const pasted = pastedArgentineMoney(event.clipboardData.getData("text"))
+            if (pasted === null) return
+            const { selectionStart, selectionEnd, value: current } = event.currentTarget
+            const next = current.slice(0, selectionStart) + pasted.replace(/\./g, "") + current.slice(selectionEnd)
+            event.preventDefault()
+            edit(next)
+          }}
+          placeholder={placeholder} style={style} />
+      </div>
+      <button type="button" aria-label={`Sumar 1.000 pesos a ${label}`} onClick={() => adjust(1000)}>+</button>
+    </div>
+  )
+}
 
 export function AppModals({
   modal, setModal,
@@ -1162,12 +1203,10 @@ export function AppModals({
                         <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 6, marginTop: 6 }}>
                           <span style={{ fontSize: 10, color: C.textSoft }}>🎁 Propina para {prof?.name || "prof."}:</span>
                           <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                            <span style={{ fontSize: 10, color: C.textSoft }}>$</span>
-                            <input
-                              type="number"
+                            <PaymentAmountInput
+                              label={`Propina para ${prof?.name || "profesional"}`}
                               value={apptTip[k] || ""}
-                              onChange={e => {
-                                const val = e.target.value
+                              onChange={val => {
                                 const nextTip = { ...apptTip, [k]: val }
                                 setApptTip(nextTip)
 
@@ -1179,7 +1218,7 @@ export function AppModals({
                                 }
                               }}
                               placeholder="0"
-                              style={{ width: 70, padding: "2px 6px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, color: C.text, background: C.white, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
+                              style={{ width: 70, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 11, color: C.text, background: C.white, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
                             />
                           </div>
                         </div>
@@ -1213,12 +1252,10 @@ export function AppModals({
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, paddingTop: 6, borderTop: `1px solid ${C.border}` }}>
                   <span style={{ fontSize: 11, color: "#c04040" }}>🏷️ Descuento</span>
                   <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ fontSize: 11, color: C.textSoft }}>$</span>
-                    <input
-                      type="number"
+                    <PaymentAmountInput
+                      label="Descuento"
                       value={apptDiscount}
-                      onChange={e => {
-                        const val = e.target.value
+                      onChange={val => {
                         setApptDiscount(val)
                         if (paymentSplits.length === 1) {
                           const total = multiPayKeys.reduce((s, key) => s + (appointments[key] ? apptTotal(appointments[key]) : 0), 0)
@@ -1228,7 +1265,7 @@ export function AppModals({
                         }
                       }}
                       placeholder="0"
-                      style={{ width: 80, padding: "4px 8px", border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 12, color: "#c04040", background: C.cream, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
+                      style={{ width: 80, border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 12, color: "#c04040", background: C.cream, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
                     />
                   </div>
                 </div>
@@ -1238,12 +1275,10 @@ export function AppModals({
                   <span style={{ fontSize: 11, color: C.textSoft }}>{multiPayKeys.length > 1 ? "🎁 Propina Total" : "🎁 Propina"}</span>
                   {multiPayKeys.length === 1 ? (
                     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <span style={{ fontSize: 11, color: C.textSoft }}>$</span>
-                      <input
-                        type="number"
+                      <PaymentAmountInput
+                        label="Propina"
                         value={apptTip[payModal] || ""}
-                        onChange={e => {
-                          const val = e.target.value
+                        onChange={val => {
                           const nextTip = { ...apptTip, [payModal]: val }
                           setApptTip(nextTip)
                           if (paymentSplits.length === 1) {
@@ -1254,7 +1289,7 @@ export function AppModals({
                           }
                         }}
                         placeholder="0"
-                        style={{ width: 80, padding: "4px 8px", border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 12, color: C.text, background: C.cream, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
+                        style={{ width: 80, border: `1.5px solid ${C.border}`, borderRadius: 8, fontSize: 12, color: C.text, background: C.cream, outline: "none", fontFamily: "Georgia,serif", textAlign: "right" }}
                       />
                     </div>
                   ) : (
@@ -1297,14 +1332,14 @@ export function AppModals({
                             )
                           })}
                         </div>
-                        <span style={{ fontSize: 11, color: pm?.color, fontWeight: "bold", flex: "0 0 90px" }}>{pm?.label}</span>
-                        <div style={{ flex: 1, position: "relative" }}>
-                          <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontSize: 12, color: C.textSoft }}>$</span>
-                          <input
-                            type="number"
+                        <span style={{ fontSize: 11, color: pm?.color, fontWeight: "bold", flex: "0 1 90px" }}>{pm?.label}</span>
+                        <div className="payment-split-amount" style={{ flex: 1, minWidth: 0 }}>
+                          <PaymentAmountInput
+                            label={`Monto de ${pm?.label || "la forma de pago"}`}
+                            accent={pm?.color}
                             value={row.amount}
-                            onChange={e => updateSplit(idx, "amount", e.target.value)}
-                            style={{ width: "100%", padding: "7px 10px 7px 22px", border: `1.5px solid ${pm?.color || C.border}`, borderRadius: 8, fontSize: 13, color: C.text, background: "rgba(255,255,255,.85)", outline: "none", fontFamily: "Georgia,serif" }}
+                            onChange={value => updateSplit(idx, "amount", value)}
+                            style={{ width: "100%", border: `1.5px solid ${pm?.color || C.border}`, borderRadius: 8, fontSize: 13, color: C.text, background: "rgba(255,255,255,.85)", outline: "none", fontFamily: "Georgia,serif" }}
                           />
                         </div>
                         {paymentSplits.length > 1 && (

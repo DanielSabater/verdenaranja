@@ -1847,3 +1847,64 @@ select {
   -webkit-box-decoration-break: clone;
   overflow-wrap: anywhere;
 }
+
+.payment-amount-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.payment-split-amount {
+  --payment-amount-size: 34px;
+  max-width: 168px;
+  margin-inline-start: auto;
+}
+
+.payment-amount-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.payment-amount-field > span {
+  position: absolute;
+  inset-inline-start: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #546958;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.payment-amount-field > input {
+  display: block;
+  box-sizing: border-box;
+  height: var(--payment-amount-size, 26px);
+  min-width: 0;
+  padding: 2px 5px 2px 17px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-amount-input > button {
+  box-sizing: border-box;
+  flex: 0 0 var(--payment-amount-size, 26px);
+  height: var(--payment-amount-size, 26px);
+  padding: 0;
+  border: 1px solid var(--payment-amount-accent, #b3ceba);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--payment-amount-accent, #3a7d44) 12%, white);
+  color: color-mix(in srgb, var(--payment-amount-accent, #3a7d44) 65%, black);
+  font: 700 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.payment-amount-input > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.payment-amount-input :focus-visible {
+  outline: 2px solid #3a7d44 !important;
+  outline-offset: 1px;
+}
