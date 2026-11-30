@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { createClient } from "@supabase/supabase-js"
 import { CONFIG_DEFAULT } from "../constants/data.js"
 import { cellKey } from "../utils/appointments.js"
+import { acceptAgendaVersion, enqueueAutosave } from "../utils/agendaSync.js"
 
 const SUPABASE_URL  = import.meta.env?.VITE_SUPABASE_URL || ""
 const SUPABASE_ANON = import.meta.env?.VITE_SUPABASE_ANON_KEY || ""
@@ -168,6 +169,8 @@ export function usePersistentState(currentDate) {
   const channelRef  = useRef(null)
   
   const lastSaved   = useRef({})
+  const agendaVersions = useRef(new Map())
+  const saveQueue = useRef(Promise.resolve())
   const dirtyKeys   = useRef(new Set())
   const deletedCellsRef = useRef(new Map())
   const lastFetchTime = useRef(0)
@@ -181,7 +184,7 @@ export function usePersistentState(currentDate) {
   useEffect(() => {
     const loadStatic = async () => {
       try {
-        const { data, error } = await supabase.from(TABLE).select("id, data")
+        const { data, error } = await supabase.from(TABLE).select("id, data, updated_at")
         if (error || !data) {
           console.error("Failed to load initial data from Supabase, retrying in 5s...", error)
           setTimeout(loadStatic, 5000)
@@ -193,8 +196,10 @@ export function usePersistentState(currentDate) {
         const legacy = data.find(r => r.id === "allData")?.data || {}
         
         data.forEach(row => {
+          const isDay = row.id.startsWith("day:")
+          if (isDay && !acceptAgendaVersion(agendaVersions.current, row.id, row.updated_at)) return
           const str = JSON.stringify(row.data)
-          lastSaved.current[row.id] = str
+          if (!isDay || !dirtyKeys.current.has(row.id)) lastSaved.current[row.id] = str
           
           // Solo actualizamos el estado si no tiene modificaciones locales sin guardar
           if (!dirtyKeys.current.has(row.id)) {
@@ -278,7 +283,8 @@ export function usePersistentState(currentDate) {
     channel
       .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, payload => {
         const row = payload.new || payload.old
-        if (!row) return
+        if (!row?.id) return
+        if (row.id.startsWith("day:") && !acceptAgendaVersion(agendaVersions.current, row.id, row.updated_at)) return
         
         // Si tenemos cambios locales pendientes para un día, fusionamos el cambio entrante en lugar de ignorarlo o pisarlo
         if (dirtyKeys.current.has(row.id)) {
@@ -399,11 +405,11 @@ export function usePersistentState(currentDate) {
 
       try {
         const [dayRes, arqueoRes] = await Promise.all([
-          supabase.from(TABLE).select("data").eq("id", id).maybeSingle(),
+          supabase.from(TABLE).select("data, updated_at").eq("id", id).maybeSingle(),
           supabase.from(TABLE).select("data").eq("id", arqueoId).maybeSingle()
         ])
 
-        if (dayRes.data) {
+        if (dayRes.data && acceptAgendaVersion(agendaVersions.current, id, dayRes.data.updated_at)) {
           if (dirtyKeys.current.has(id)) {
             setAllData(prev => ({
               ...prev,
@@ -430,7 +436,9 @@ export function usePersistentState(currentDate) {
   // ── 3. Auto-Save Engine ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!loaded) return
-    const saveTimer = setTimeout(async () => {
+    let cancelled = false
+    const save = async () => {
+      if (cancelled) return
       const tasks = []
       const check = (id, currentVal) => {
         // 1. Solo procesamos si el campo fue marcado como modificado por el usuario
@@ -516,14 +524,15 @@ export function usePersistentState(currentDate) {
       if (tasks.length > 0) {
         setSaveStatus("saving")
         // Registramos una copia de lo que enviamos en esta petición exacta
-        const inFlight = new Map(tasks.map(t => [t.id, JSON.stringify(t.data)]))
+        const inFlight = tasks.map(task => ({ ...task, sentJson: JSON.stringify(task.data) }))
 
         const { error } = await supabase.from(TABLE).upsert(tasks)
         if (error) {
           setSaveStatus("error")
         } else {
           // Confirmamos lastSaved y limpiamos de dirtyKeys SOLO porque Supabase guardó exitosamente
-          inFlight.forEach((sentJson, id) => {
+          inFlight.forEach(({ id, updated_at, sentJson }) => {
+            if (id.startsWith("day:")) acceptAgendaVersion(agendaVersions.current, id, updated_at)
             lastSaved.current[id] = sentJson
 
             let currentLocalVal = null
@@ -548,12 +557,20 @@ export function usePersistentState(currentDate) {
               dirtyKeys.current.delete(id)
             }
           })
-          setSaveStatus("saved")
-          setTimeout(() => setSaveStatus("idle"), 1500)
+          if (!dirtyKeys.current.size) {
+            setSaveStatus("saved")
+            setTimeout(() => setSaveStatus(status => status === "saved" ? "idle" : status), 1500)
+          }
         }
       }
+    }
+    const saveTimer = setTimeout(() => {
+      enqueueAutosave(saveQueue, save).catch(() => setSaveStatus("error"))
     }, 400)
-    return () => clearTimeout(saveTimer)
+    return () => {
+      cancelled = true
+      clearTimeout(saveTimer)
+    }
   }, [allData, allArqueos, config, clientes, gastos, sueldos, stock, todoTasks, todoHistory, loaded])
 
   // ── 4. Exposed Setters ─────────────────────────────────────────────────────
