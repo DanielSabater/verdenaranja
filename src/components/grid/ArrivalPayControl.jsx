@@ -30,6 +30,7 @@ export function ArrivalPayControl({ arrived, isMobile, onArrive, onPay, onUndoPa
   const [focused, setFocused] = useState(false)
   const face = arrivalControlDisplay({ mode, arrived, amount, countdown, active: hovered || focused, showAmountAfterArrival })
   const canResetArrival = mode === 'appointment' && arrived
+  const isDeleteAction = mode !== 'paid' && !canResetArrival
   const filled = mode !== 'appointment' || arrived
   const background = color || (mode === 'note' ? C.green : C.orange)
   const capsuleStyle = {
@@ -54,7 +55,9 @@ export function ArrivalPayControl({ arrived, isMobile, onArrive, onPay, onUndoPa
           if (canResetArrival) localFill.run({ direction: 'backward' }, () => onArrive?.())
           else (mode === 'paid' ? onUndoPay : onDelete)?.()
         }}
-        style={{ ...capsuleStyle, flexShrink: 0, padding: 0, width: isMobile ? 24 : 20, font: '10px Georgia,serif' }}>
+        style={{ ...capsuleStyle,
+          ...(isDeleteAction ? { background: 'transparent', border: 'none', color: '#b42318' } : {}),
+          flexShrink: 0, padding: 0, width: isMobile ? 24 : 20, font: '10px Georgia,serif' }}>
         ✕
       </button>
     </span>

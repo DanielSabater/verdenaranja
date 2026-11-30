@@ -115,7 +115,7 @@ const getOverdueInfo = (appt, isToday, hasPrevTrigger = false) => {
   const isOverdueAlert = overdue >= 10
 
   const overdueStyle = {
-    background: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='14' fill='%23ea580c' opacity='0.08' text-anchor='middle' dominant-baseline='middle' transform='rotate(-20 30 30)'%3E🕒%3C/text%3E%3C/svg%3E"), linear-gradient(135deg, hsl(${hue}, ${sat1}%, ${light1}%), hsl(${hue}, ${sat2}%, ${light2}%))`,
+    background: `url("data:image/svg+xml,%3Csvg width='54' height='54' viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Cg opacity='0.10' transform='rotate(-20 27 27)' fill='none' stroke='%23ea580c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 23h14v2a2 2 0 0 0 0 4v2H20v-2a2 2 0 0 0 0-4zM28 25v1m0 2v1'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(135deg, hsl(${hue}, ${sat1}%, ${light1}%), hsl(${hue}, ${sat2}%, ${light2}%))`,
     border: `1.5px solid hsl(${hue}, ${borderSat}%, ${borderLight}%)`,
     boxShadow: `0 2px 8px hsla(${hue}, 90%, 50%, ${0.08 + ratio * 0.22})`
   }
@@ -318,10 +318,10 @@ function ApptCard({
           : appt.isNote
             ? "linear-gradient(135deg, #fffbeb, #fff3bf)"
             : showPaid
-              ? `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='18' fill='%233a7d44' opacity='0.1' text-anchor='middle' dominant-baseline='middle' transform='rotate(-25 30 30)'%3E$ %3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.greenPale},#d8f0dc)`
+              ? `url("data:image/svg+xml,%3Csvg width='54' height='54' viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='18' fill='%233a7d44' opacity='0.12' text-anchor='middle' dominant-baseline='middle' transform='rotate(-25 27 27)'%3E$ %3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.greenPale},#d8f0dc)`
               : overdueStyle
                 ? overdueStyle.background
-                : `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='14' fill='%23e8793a' opacity='0.08' text-anchor='middle' dominant-baseline='middle' transform='rotate(-20 30 30)'%3E🕒%3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.orangePale},#fde8d4)`,
+                : `url("data:image/svg+xml,%3Csvg width='54' height='54' viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Cg opacity='0.10' transform='rotate(-20 27 27)' fill='none' stroke='%23e8793a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 23h14v2a2 2 0 0 0 0 4v2H20v-2a2 2 0 0 0 0-4zM28 25v1m0 2v1'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(135deg,${C.orangePale},#fde8d4)`,
         border: appt.isBlocked
           ? ((config.gridStyle === "classic" || config.gridStyle === "rounded") ? `1px dashed rgba(${rgbString}, ${alphas.border})` : `1.5px dashed rgba(${rgbString}, ${alphas.border})`)
           : appt.isNote
@@ -1707,10 +1707,10 @@ export function AppGrid({
                               : appt.isNote
                                 ? "linear-gradient(135deg, #fffbeb, #fff3bf)"
                                 : appt.paid
-                                  ? `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='18' fill='%233a7d44' opacity='0.1' text-anchor='middle' dominant-baseline='middle' transform='rotate(-25 30 30)'%3E$ %3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.greenPale},#d8f0dc)`
+                                  ? `url("data:image/svg+xml,%3Csvg width='54' height='54' viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='18' fill='%233a7d44' opacity='0.12' text-anchor='middle' dominant-baseline='middle' transform='rotate(-25 27 27)'%3E$ %3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.greenPale},#d8f0dc)`
                                   : overdueStyle
                                     ? overdueStyle.background
-                                    : `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='50%25' y='50%25' font-size='14' fill='%23e8793a' opacity='0.08' text-anchor='middle' dominant-baseline='middle' transform='rotate(-20 30 30)'%3E🕒%3C/text%3E%3C/svg%3E"), linear-gradient(135deg,${C.orangePale},#fde8d4)`),
+                                    : `url("data:image/svg+xml,%3Csvg width='54' height='54' viewBox='0 0 54 54' xmlns='http://www.w3.org/2000/svg'%3E%3Cg opacity='0.10' transform='rotate(-20 27 27)' fill='none' stroke='%23e8793a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 23h14v2a2 2 0 0 0 0 4v2H20v-2a2 2 0 0 0 0-4zM28 25v1m0 2v1'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(135deg,${C.orangePale},#fde8d4)`),
                             border: isCutAppt
                               ? "2px dashed #ea580c"
                               : isCopiedAppt
@@ -1878,10 +1878,11 @@ export function AppGrid({
                               </button>
                             </div>
                           ) : (
-                            <div style={{ position: "absolute", bottom: 5, right: 5, display: "flex", alignItems: "center", gap: isMobile ? 3 : 4, zIndex: 5 }}>
+                            <div className="appointment-card-actions" style={{ position: "absolute", bottom: 5, right: 5, display: "flex", alignItems: "center", gap: isMobile ? 3 : 4, zIndex: 5 }}>
                               {!appt.isNote && !appt.paid && (
                                 <button
                                   type="button"
+                                  className="appointment-card-whatsapp"
                                   onMouseDown={e => e.stopPropagation()}
                                   onClick={e => {
                                     e.stopPropagation()
