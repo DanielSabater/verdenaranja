@@ -1531,10 +1531,23 @@ select {
 .appt-card .appointment-card-client-name { flex: 1; min-width: 0; }
 .appt-card .appointment-card-phone {
   flex-shrink: 0;
+  max-inline-size: 100%;
+  z-index: 11;
   margin-left: auto;
   font: normal 12px/17px Georgia, serif;
   color: #5a7060;
   white-space: nowrap;
+}
+.appointment-card-phone-full {
+  display: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.appointment-card-phone:is(:hover, :focus-visible) > .appointment-card-phone-short {
+  display: none;
+}
+.appointment-card-phone:is(:hover, :focus-visible) > .appointment-card-phone-full {
+  display: block;
 }
 .appt-card:has(.appointment-card-phone) .appointment-card-drag-hint { display: none; }
 
