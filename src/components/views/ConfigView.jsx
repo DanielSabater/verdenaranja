@@ -4,7 +4,7 @@ import { HOURS, CAT_OPTIONS as CAT_OPTIONS_DEFAULT, EMOJI_SUGGESTIONS, BLOCKED_C
 import { WORK_DAYS_META } from "../../utils/appointments.js"
 import { GhostBtn, SolidBtn, Overlay } from "../ui/index.jsx"
 import { MESES_ES, todayKey } from "../../utils/dates.js"
-import { DEFAULT_WA_REMINDER_TEMPLATE, generateReminderMessage } from "../../utils/whatsapp.js"
+import { DEFAULT_WA_REMINDER_TEMPLATE, generateReminderMessage, resolveReminderTemplate } from "../../utils/whatsapp.js"
 
 // ─── Config View ──────────────────────────────────────────────────────────────
 
@@ -2669,10 +2669,7 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
 
             {/* 3. Plantilla de mensaje editable */}
             {(() => {
-              const OLD_WA_TEMPLATE = "¡Hola {cliente}! 🌿 Te recordamos tu turno en {empresa} para hoy a las {hora} hs con {profesional} ({servicios}).\n¡Te esperamos! 💅✨"
-              const currentTemplate = (config.waReminderTemplate === OLD_WA_TEMPLATE || !config.waReminderTemplate)
-                ? DEFAULT_WA_REMINDER_TEMPLATE
-                : config.waReminderTemplate
+              const currentTemplate = resolveReminderTemplate(config.waReminderTemplate)
 
               return (
                 <div style={{ background: C.cream, padding: "14px 16px", borderRadius: 12, border: `1.5px solid ${C.border}` }}>

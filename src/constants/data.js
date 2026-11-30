@@ -1,4 +1,5 @@
 import { C } from './colors.js'
+import { DEFAULT_WA_REMINDER_TEMPLATE } from '../utils/whatsapp.js'
 
 export const APP_VERSION = "v1.2.0"
 
@@ -79,7 +80,7 @@ export const CONFIG_DEFAULT = {
   premiumLoading:   true,
   waReminderMins:   15,
   waOpenMode:       "app",
-  waReminderTemplate: "¡Hola {cliente}! 🌿 Te recordamos tu turno en {empresa} para {dia} a las {hora} hs con {profesional} ({servicios}).\n¡Te esperamos! 💅✨",
+  waReminderTemplate: DEFAULT_WA_REMINDER_TEMPLATE,
   modalTone:        "verde",
   modalOpacityLevel: 4,
   modalBlurLevel:   3,

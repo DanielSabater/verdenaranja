@@ -12,6 +12,7 @@ import { todayKey, fmtDate } from "../../utils/dates.js"
 import html2canvas from "html2canvas"
 import { getApptClientPhone, formatWaNumber, generateReminderMessage, openWhatsAppLink, cleanClientName } from "../../utils/whatsapp.js"
 
+
 const formatBlockedDuration = minutes => {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
@@ -573,11 +574,12 @@ export function AppGrid({
   const draggedAppt = draggingKey ? appointments[draggingKey] : null
   const dragSlots = draggedAppt ? getApptSlots(draggedAppt) : 1
 
-  const handleSendWaReminder = (k, appt, prof) => {
+  const handleSendWaReminder = (k, appt, prof, { fromContextMenu = false } = {}) => {
     if (!appt || appt.isBlocked || appt.isNote) return
     const { phone, cleanName } = getApptClientPhone(appt, clientes)
 
     if (!phone) {
+      if (fromContextMenu) return
       setWaPromptModal({
         key: k,
         appt,
@@ -651,7 +653,14 @@ export function AppGrid({
   const [dragCol, setDragCol] = useState(null) // profId being dragged
   const [dragOver, setDragOverCol] = useState(null) // profId being hovered
   const [menuPos, setMenuPos] = useState(null) // { x, y, profId, hour, hasAppt }
+  const [availabilityCopyStatus, setAvailabilityCopyStatus] = useState(null)
   const contextMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (!availabilityCopyStatus) return
+    const timer = setTimeout(() => setAvailabilityCopyStatus(null), 2500)
+    return () => clearTimeout(timer)
+  }, [availabilityCopyStatus])
 
   useEffect(() => {
     if (!menuPos) return
@@ -1234,9 +1243,31 @@ export function AppGrid({
   const handleContextMenu = (e, profId, hour, hasAppt, extra = {}) => {
     e.preventDefault()
     e.stopPropagation()
-    const x = Math.max(10, Math.min(e.clientX, window.innerWidth - 230))
+    const x = Math.max(10, Math.min(e.clientX, window.innerWidth - 254))
     const y = Math.max(10, Math.min(e.clientY, window.innerHeight - 300))
-    setMenuPos({ x, y, profId, hour, hasAppt, ...extra })
+    setMenuPos({ x, y, profId, hour, hasAppt, date: currentDate, ...extra })
+  }
+
+  const copyAvailableHours = async () => {
+    const prof = professionals.find(p => p.id === menuPos.profId)
+    setMenuPos(null)
+    if (!prof || menuPos.date !== currentDate) return
+
+    const hours = HOURS.filter(hour =>
+      !isOccupied(prof.id, hour) && !remoteEdits?.[cellKey(prof.id, hour)] &&
+      !isHourScheduleBlocked(prof, hour, currentDate, appointments)
+    )
+    if (!hours.length) {
+      setAvailabilityCopyStatus({ text: 'No hay horarios disponibles' })
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(hours.join('\n'))
+      setAvailabilityCopyStatus({ text: 'Horarios copiados al portapapeles' })
+    } catch {
+      setAvailabilityCopyStatus({ text: 'No se pudieron copiar los horarios' })
+    }
   }
 
   const blockedColorConfig = config?.blockedColor || "rojo"
@@ -1305,6 +1336,12 @@ export function AppGrid({
       onMouseLeave={() => { hoveredCellRef.current = null }}
       style={{ cursor: "pointer", touchAction: isMobile ? "pan-x pan-y" : "auto", overflow: "auto", padding: isMobile ? "0 8px 120px 0" : "0 8px 78px", WebkitOverflowScrolling: "touch", maxHeight: "100%", scrollSnapType: isMobile ? "x mandatory" : "none", scrollPaddingLeft: 60, scrollPaddingBottom: isMobile ? 120 : 78 }}
     >
+      {availabilityCopyStatus && (
+        <div role="status" style={{ position: 'fixed', top: 130, left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
+          background: C.green, color: C.white, padding: '8px 16px', borderRadius: 20, fontSize: 12, whiteSpace: 'nowrap' }}>
+          {availabilityCopyStatus.text}
+        </div>
+      )}
       {showToast && isMobile && !isLandscape && (
         <div style={{
           position: "fixed",
@@ -1616,7 +1653,7 @@ export function AppGrid({
                       }
                       if (appt && !appt.isBlocked && appt.client) setHoveredClientName(null)
                     }}
-                    onContextMenu={e => handleContextMenu(e, prof.id, hour, !!appt, { isScheduleBlocked: isSchedBlocked, schedBlockHours })}
+                    onContextMenu={e => handleContextMenu(e, prof.id, hour, !!appt, { isScheduleBlocked: isSchedBlocked, isEditingRemote, schedBlockHours })}
                     onDragOver={e => {
                       if (!appt) {
                         onDragOver(e, prof.id, isSchedBlocked ? (pointerGridTarget(e)?.hour || hour) : hour)
@@ -2753,34 +2790,22 @@ export function AppGrid({
       {menuPos && (
         <div
           ref={contextMenuRef}
-          style={{
-            position: "fixed",
-            top: menuPos.y,
-            left: menuPos.x,
-            zIndex: 9999,
-            background: C.white,
-            borderRadius: 12,
-            border: `1px solid ${C.border}`,
-            boxShadow: "0 8px 30px rgba(0,0,0,0.18)",
-            overflow: "hidden",
-            width: 210,
-            padding: 4,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-            animation: "popIn .15s ease-out"
-          }}
+          className="appointment-context-menu"
+          style={{ top: menuPos.y, left: menuPos.x, maxHeight: `calc(100dvh - ${menuPos.y + 10}px)` }}
           onClick={e => e.stopPropagation()}
           onContextMenu={e => e.stopPropagation()}
         >
             {!menuPos.hasAppt ? (
               <>
                 {!menuPos.isScheduleBlocked && onCreateNote && (
-                  <button type="button" onClick={() => { onCreateNote(menuPos.profId, menuPos.hour); setMenuPos(null) }}
-                    style={{ padding: '8px 12px', background: 'transparent', border: 'none', borderRadius: 8, textAlign: 'left', fontSize: 12, cursor: 'pointer', color: C.text, display: 'flex', alignItems: 'center', gap: 8 }}
-                    onMouseEnter={event => event.currentTarget.style.background = '#f4f4f5'}
-                    onMouseLeave={event => event.currentTarget.style.background = 'transparent'}>
-                    <span>📌</span><span>Agregar nota</span>
+                  <button type="button" className="appointment-context-action"
+                    onClick={() => { onCreateNote(menuPos.profId, menuPos.hour); setMenuPos(null) }}>
+                    <span aria-hidden="true">📌</span><span>Agregar nota</span>
+                  </button>
+                )}
+                {!menuPos.isScheduleBlocked && !menuPos.isEditingRemote && (
+                  <button type="button" className="appointment-context-action" onClick={copyAvailableHours}>
+                    <span aria-hidden="true">📋</span><span>Copiar horarios disponibles</span>
                   </button>
                 )}
                 {clipboardAppt && onPasteAppt && (
@@ -2934,13 +2959,20 @@ export function AppGrid({
                     <div style={{ borderTop: `1px solid ${C.border}`, margin: "3px 4px" }} />
                   </>
                 )}
-                <div style={{ fontSize: 9, color: C.textSoft, padding: "6px 10px", letterSpacing: "1px", textTransform: "uppercase" }}>Bloqueo Rápido</div>
-                <button onClick={() => { quickBlock(menuPos.profId, menuPos.hour, 1); setMenuPos(null) }} style={{ padding: "8px 12px", background: "transparent", border: "none", borderRadius: 8, textAlign: "left", fontSize: 12, cursor: "pointer", color: C.text }}>🔴 30 min</button>
-                <button onClick={() => { quickBlock(menuPos.profId, menuPos.hour, 2); setMenuPos(null) }} style={{ padding: "8px 12px", background: "transparent", border: "none", borderRadius: 8, textAlign: "left", fontSize: 12, cursor: "pointer", color: C.text }}>🔴 1 hora</button>
-                <button onClick={() => { quickBlock(menuPos.profId, menuPos.hour, 4); setMenuPos(null) }} style={{ padding: "8px 12px", background: "transparent", border: "none", borderRadius: 8, textAlign: "left", fontSize: 12, cursor: "pointer", color: C.text }}>🔴 2 horas</button>
-                <button onClick={() => { quickBlock(menuPos.profId, menuPos.hour, 6); setMenuPos(null) }} style={{ padding: "8px 12px", background: "transparent", border: "none", borderRadius: 8, textAlign: "left", fontSize: 12, cursor: "pointer", color: C.text }}>🔴 3 horas</button>
-                <div style={{ borderTop: `1px solid ${C.border}`, margin: "2px 4px" }} />
-                <button onClick={() => { quickBlock(menuPos.profId, HOURS[0], HOURS.length); setMenuPos(null) }} style={{ padding: "8px 12px", background: "transparent", border: "none", borderRadius: 8, textAlign: "left", fontSize: 12, cursor: "pointer", color: C.red, fontWeight: "bold" }}>🚫 Todo el día</button>
+                <div className="appointment-context-block">
+                  <div className="appointment-context-block-label">Bloqueo rápido</div>
+                  <div className="appointment-context-durations">
+                    {[[1, "30 min"], [2, "1 hora"], [4, "2 horas"], [6, "3 horas"]].map(([slots, label]) => (
+                      <button key={slots} type="button" onClick={() => { quickBlock(menuPos.profId, menuPos.hour, slots); setMenuPos(null) }}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="appointment-context-action appointment-context-block-day"
+                    onClick={() => { quickBlock(menuPos.profId, HOURS[0], HOURS.length); setMenuPos(null) }}>
+                    <span aria-hidden="true">🚫</span><span>Bloquear todo el día</span>
+                  </button>
+                </div>
               </>
             ) : (() => {
               const k = cellKey(menuPos.profId, menuPos.hour)
@@ -2996,6 +3028,8 @@ export function AppGrid({
                   </>
                 )
               }
+              const canRemind = appt && !appt.isNote && !appt.isUnblockOverride && menuPos.date === currentDate
+              const hasReminderPhone = canRemind && formatWaNumber(getApptClientPhone(appt, clientes).phone).length >= 10
               return (
                 <>
                   <div style={{
@@ -3013,6 +3047,18 @@ export function AppGrid({
                   }}>
                     {appt?.client || "Turno"} · {menuPos.hour} hs
                   </div>
+
+                  {canRemind && (
+                    <button type="button" className="appointment-context-action" disabled={!hasReminderPhone}
+                      title={hasReminderPhone ? 'Abrir recordatorio en WhatsApp' : 'El turno no tiene un teléfono válido guardado'}
+                      onClick={() => {
+                        const prof = professionals.find(p => p.id === menuPos.profId)
+                        handleSendWaReminder(k, appt, prof, { fromContextMenu: true })
+                        setMenuPos(null)
+                      }}>
+                      <span aria-hidden="true"><WhatsAppIcon size={15} /></span><span>Enviar recordatorio</span>
+                    </button>
+                  )}
 
                   {onCutAppt && (
                     <button

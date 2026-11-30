@@ -215,7 +215,18 @@ export function getApptClientPhone(appt, clientes = []) {
 /**
  * Plantilla por defecto de recordatorio con la variable {dia}
  */
-export const DEFAULT_WA_REMINDER_TEMPLATE = "¡Hola {cliente}! 🌿 Te recordamos tu turno en {empresa} para {dia} a las {hora} hs con {profesional} ({servicios}).\n¡Te esperamos! 💅✨"
+const previousReminderTemplate = "¡Hola {cliente}! 🌿 Te recordamos tu turno en {empresa} para {dia} a las {hora} hs con {profesional} ({servicios}).\n¡Te esperamos! 💅✨"
+export const DEFAULT_WA_REMINDER_TEMPLATE = "¡Hola! 🌿 Te recordamos tu turno en {empresa} el {fecha} a las {hora} hs.\nServicios: {servicios}.\n¡Te esperamos! 💅✨"
+
+export function resolveReminderTemplate(template) {
+  if (typeof template !== "string" || !template.trim() ||
+      template === previousReminderTemplate ||
+      template === previousReminderTemplate.replace("para {dia}", "para hoy") ||
+      (/{cliente}/i.test(template) && !/{servicios}/i.test(template))) {
+    return DEFAULT_WA_REMINDER_TEMPLATE
+  }
+  return template
+}
 
 /**
  * Devuelve la expresión adecuada para referirse al día del turno:
@@ -266,9 +277,7 @@ export function generateReminderMessage({
   const dayLabel = getTurnoDayLabel(dateKey)
   const fullDate = fmtDate(dateKey)
 
-  let text = (template && typeof template === "string" && template.trim())
-    ? template
-    : DEFAULT_WA_REMINDER_TEMPLATE
+  let text = resolveReminderTemplate(template)
 
   // Compatibilidad retroactiva: si la plantilla guardada aún tenía "para hoy" o "hoy" fijo
   // y el turno pertenece a otro día que no sea el que corre:

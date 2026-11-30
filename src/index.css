@@ -1486,7 +1486,10 @@ select {
   background: #faf7ef;
   box-shadow: inset 0 0 0 1px #ebe2d1;
 }
-.grid-empty-cell:hover > .grid-empty-slot { background: #f3ebdc; }
+.grid-empty-cell:hover > .grid-empty-slot {
+  background: #e8f5eb;
+  box-shadow: inset 0 0 0 1px #c9e3cf;
+}
 .grid-empty-cell:hover:not(:has(.appt-card, .grid-empty-slot)) { background: #e8f5eb !important; }
 /* Occupying a cell clears its previous hover immediately, including during native drops. */
 .grid-occupied-cell { background: transparent !important; transition: none !important; }
@@ -1968,3 +1971,70 @@ select {
   outline: 2px solid #3a7d44 !important;
   outline-offset: 1px;
 }
+
+.appointment-context-menu {
+  position: fixed;
+  z-index: 9999;
+  width: min(244px, calc(100vw - 20px));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid #d9e4d8;
+  border-radius: 12px;
+  background: #fffefa;
+  box-shadow: 0 8px 30px rgba(42, 61, 46, .18);
+  animation: popIn .15s ease-out;
+}
+
+.appointment-context-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #385139;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.appointment-context-action > :first-child { flex: 0 0 18px; text-align: center; }
+.appointment-context-menu .appointment-context-action:disabled { opacity: .5; cursor: default; background: transparent; }
+.appointment-context-menu button:is(:hover, :focus-visible) { background: #e8f5eb; }
+
+.appointment-context-block {
+  margin-top: 4px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid #d9e4d8;
+}
+
+.appointment-context-block-label {
+  margin: 0 6px 6px;
+  color: #546958;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.appointment-context-durations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.appointment-context-durations > button {
+  padding: 6px;
+  border: 1px solid #d9e4d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #385139;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.appointment-context-block-day { margin-top: 4px; color: #a62f2f; }
+.appointment-context-block-day:is(:hover, :focus-visible) { background: #faeae7; }
