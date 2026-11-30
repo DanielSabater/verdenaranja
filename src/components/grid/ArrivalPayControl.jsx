@@ -32,6 +32,12 @@ export function ArrivalPayControl({ arrived, isMobile, onArrive, onPay, onUndoPa
   const canResetArrival = mode === 'appointment' && arrived
   const filled = mode !== 'appointment' || arrived
   const background = color || (mode === 'note' ? C.green : C.orange)
+  const capsuleStyle = {
+    position: 'relative', borderRadius: 8, overflow: 'hidden', boxSizing: 'border-box',
+    background: filled ? background : 'rgba(232,121,58,.12)',
+    border: `1px solid ${filled ? background : 'rgba(232,121,58,.4)'}`,
+    color: filled ? '#fff' : C.orange, cursor: 'pointer',
+  }
   const label = mode === 'paid' ? 'Pago' : mode === 'note' ? 'Editar' : arrived ? 'Abonar' : '¿Llegó?'
   const actionLabel = mode === 'paid' ? 'Revisar pago' : mode === 'note' ? 'Editar anotación' : arrived ? 'Abonar turno' : 'Marcar llegada'
   const mainAction = mode === 'note' ? onEdit : mode === 'paid' || arrived ? onPay : onArrive
@@ -40,23 +46,18 @@ export function ArrivalPayControl({ arrived, isMobile, onArrive, onPay, onUndoPa
   return <div className="arrival-pay-control" data-arrived={Boolean(arrived)} data-has-amount={Boolean(amount)} aria-busy={Boolean(activeFill)}
     aria-label={mode === 'paid' ? 'Turno pagado' : mode === 'note' ? 'Anotación' : arrived ? 'Clienta en el salón' : 'Llegada pendiente'}
     onMouseDown={stop} onDoubleClick={stop}
-    style={{ position: 'relative', display: 'inline-flex', alignItems: 'stretch', height: isMobile ? 40 : 24,
-      borderRadius: 8, overflow: 'hidden', boxSizing: 'border-box',
-      background: filled ? background : 'rgba(232,121,58,.12)',
-      border: `1px solid ${filled ? background : 'rgba(232,121,58,.4)'}`,
-      borderTopColor: filled ? background : 'rgba(232,121,58,.4)' }}>
-    {activeFill && <span className="arrival-control-fill" data-direction={activeFill.direction} aria-hidden="true" style={{ background: filled ? 'rgba(255,255,255,.24)' : 'rgba(232,121,58,.25)' }} />}
-    <button type="button" aria-label={crossLabel} title={crossLabel} disabled={busy}
-      onClick={event => {
-        stop(event)
-        if (canResetArrival) localFill.run({ direction: 'backward' }, () => onArrive?.())
-        else (mode === 'paid' ? onUndoPay : onDelete)?.()
-      }}
-      style={{ position: 'relative', zIndex: 1, border: 'none', borderRight: `1px solid ${filled ? 'rgba(255,255,255,.3)' : 'rgba(232,121,58,.3)'}`,
-        background: 'transparent', color: filled ? '#fff' : C.orange,
-        padding: 0, width: isMobile ? 24 : 20, font: '10px Georgia,serif', cursor: 'pointer' }}>
-      ✕
-    </button>
+    style={{ display: 'inline-flex', position: 'relative', alignItems: 'stretch', height: isMobile ? 40 : 24 }}>
+    <span className="arrival-control-cross">
+      <button type="button" aria-label={crossLabel} title={crossLabel} disabled={busy}
+        onClick={event => {
+          stop(event)
+          if (canResetArrival) localFill.run({ direction: 'backward' }, () => onArrive?.())
+          else (mode === 'paid' ? onUndoPay : onDelete)?.()
+        }}
+        style={{ ...capsuleStyle, flexShrink: 0, padding: 0, width: isMobile ? 24 : 20, font: '10px Georgia,serif' }}>
+        ✕
+      </button>
+    </span>
     <button type="button" data-amount-action={Boolean(amount) && !showAmountAfterArrival} disabled={busy} aria-label={amount ? `${actionLabel}, ${amount}${countdown ? `. ${countdown.description}` : ''}` : actionLabel}
       title={countdown ? `${countdown.description}. ${amount}. ${actionLabel}` : canResetArrival ? 'Clienta en el salón. Abrir cobro' : actionLabel}
       onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
@@ -72,12 +73,14 @@ export function ArrivalPayControl({ arrived, isMobile, onArrive, onPay, onUndoPa
           })
         } else mainAction?.()
       }}
-      style={{ position: 'relative', zIndex: 1, border: 'none', background: 'transparent', color: filled ? '#fff' : C.orange,
+      style={{ ...capsuleStyle,
         padding: amount ? '0 5px' : isMobile ? '0 5px' : '0 7px', minWidth: amount ? (isMobile ? 60 : 76) : isMobile ? 26 : 60,
         display: 'grid', placeItems: 'center',
         font: `bold ${isMobile ? 12 : 10}px Georgia,serif`, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-      {amount ? <span style={{ display: 'grid', font: `bold ${face.isAction ? 10 : isMobile ? 11 : 12}px/13px Georgia,serif`, fontVariantNumeric: 'tabular-nums' }}><RotatingLabel face={face} /></span>
-        : isMobile ? (mode === 'note' || mode === 'paid' ? '✏️' : arrived ? '💰' : '📍') : label}
+      {activeFill && <span className="arrival-control-fill" data-direction={activeFill.direction} aria-hidden="true" style={{ background: filled ? 'rgba(255,255,255,.24)' : 'rgba(232,121,58,.25)' }} />}
+      <span style={{ position: 'relative', display: 'grid', ...(amount ? { font: `bold ${face.isAction ? 10 : isMobile ? 11 : 12}px/13px Georgia,serif`, fontVariantNumeric: 'tabular-nums' } : {}) }}>
+        {amount ? <RotatingLabel face={face} /> : isMobile ? (mode === 'note' || mode === 'paid' ? '✏️' : arrived ? '💰' : '📍') : label}
+      </span>
     </button>
   </div>
 }
