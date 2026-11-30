@@ -1569,6 +1569,8 @@ export function AppGrid({
                 )
 
                 const offSchedule = !appt && isOutsideSchedule(prof, hour)
+                const isAvailableDropSlot = isTargetSlot && dropValid && !dropTarget?.willTruncate &&
+                  !appt && !isSchedBlocked && !isEditingRemote
                 let cellBg = offSchedule && !isSchedBlocked ? "rgba(220,60,60,.07)" : ""
                 if (draggingKey && !isSchedBlocked) {
                   if (isTargetSlot && !appt) {
@@ -1576,8 +1578,6 @@ export function AppGrid({
                       cellBg = C.dragBad
                     } else if (dropTarget?.willTruncate) {
                       cellBg = "rgba(245, 158, 11, 0.22)"
-                    } else {
-                      cellBg = C.dragOver
                     }
                   } else if (!appt && offSchedule) {
                     cellBg = "rgba(220,60,60,.07)"
@@ -1625,7 +1625,7 @@ export function AppGrid({
                 const effectiveSpan = appt ? (span || 1) : (isSchedBlocked ? schedBlockSlots : 1)
 
                 return (
-                  <td key={`${currentDate}-${prof.id}`} className={appt ? "grid-occupied-cell" : (!isSchedBlocked && !draggingKey && !resizePreview ? "grid-empty-cell" : undefined)} data-prof-id={prof.id} data-hour={hour} rowSpan={effectiveSpan}
+                  <td key={`${currentDate}-${prof.id}`} className={appt ? "grid-occupied-cell" : (!isSchedBlocked && !draggingKey && !resizePreview ? "grid-empty-cell" : undefined)} data-drop-available={isAvailableDropSlot || undefined} data-prof-id={prof.id} data-hour={hour} rowSpan={effectiveSpan}
                     style={{
                       padding: appt || isSchedBlocked || isRoundedGrid ? 2 : usesClassicGrid ? 3 : "5px 6px",
                       height: (appt || isSchedBlocked) ? `${effectiveSpan * 100}px` : 100,

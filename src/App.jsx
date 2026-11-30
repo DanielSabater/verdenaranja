@@ -1098,12 +1098,20 @@ export default function App() {
   const onDragStart = (e, key) => {
     const card = e.currentTarget
     const rect = card.getBoundingClientRect()
+    const { borderRadius, backgroundPosition } = getComputedStyle(card)
+    const preview = document.createElement("div")
+    Object.assign(preview.style, {
+      position: "fixed", left: "-10000px", top: "0", width: `${rect.width}px`, height: `${rect.height}px`,
+      borderRadius, overflow: "hidden", clipPath: `inset(0 round ${borderRadius})`, pointerEvents: "none",
+    })
+    preview.setAttribute("aria-hidden", "true")
     const image = card.cloneNode(true)
-    Object.assign(image.style, { position: "fixed", left: "-10000px", top: "0", width: rect.width + "px", height: rect.height + "px", opacity: "1", visibility: "visible", transform: "none", pointerEvents: "none" })
-    image.setAttribute("aria-hidden", "true")
-    document.body.appendChild(image)
-    e.dataTransfer.setDragImage(image, e.clientX - rect.left, e.clientY - rect.top)
-    requestAnimationFrame(() => image.remove())
+    Object.assign(image.style, { position: "relative", inset: "auto", width: "100%", height: "100%",
+      opacity: "1", visibility: "visible", transform: "none", animation: "none", backgroundPosition })
+    preview.appendChild(image)
+    document.body.appendChild(preview)
+    e.dataTransfer.setDragImage(preview, e.clientX - rect.left, e.clientY - rect.top)
+    requestAnimationFrame(() => preview.remove())
     setDraggingKey(key)
     dragNode.current = key
     e.dataTransfer.effectAllowed = "move"
