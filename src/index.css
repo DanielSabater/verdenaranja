@@ -1212,6 +1212,70 @@ select {
   }
 }
 
+.header-holiday-garland::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18px;
+  z-index: -1;
+  background: url('/christmas-garland.png') repeat-x center top / auto 100%;
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  pointer-events: none;
+}
+
+.header-holiday-garland::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, #47804e, #e6b556 50%, #47804e);
+  opacity: .65;
+  pointer-events: none;
+}
+
+.header-holiday-lights {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  pointer-events: none;
+}
+
+.header-holiday-lights::before,
+.header-holiday-lights::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: 144px 100%;
+  animation: holiday-lights-glow 3.2s ease-in-out infinite alternate;
+}
+
+.header-holiday-lights::before {
+  background-image:
+    radial-gradient(circle at 18px 5px, #fff4d9 1px, #ff675d 2px, transparent 5px),
+    radial-gradient(circle at 90px 4px, #f0ffec 1px, #54ad65 2px, transparent 5px);
+}
+
+.header-holiday-lights::after {
+  background-image:
+    radial-gradient(circle at 54px 4px, #fff8de 1px, #edb443 2px, transparent 5px),
+    radial-gradient(circle at 126px 5px, #eaf6ff 1px, #6ba4ed 2px, transparent 5px);
+  animation-delay: -3.2s;
+}
+
+@keyframes holiday-lights-glow {
+  from { opacity: .12; }
+  to { opacity: .95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-holiday-lights::before,
+  .header-holiday-lights::after { animation: none; opacity: .7; }
+}
+
+@media (max-width: 700px) {
+  .header-holiday-garland::before { height: 12px; }
+}
+
 /* ── WhatsApp Reminder Alerts ── */
 @keyframes pulse-wa-glow {
   0% {

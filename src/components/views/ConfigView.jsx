@@ -2156,6 +2156,17 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
           </CfgField>
 
           <CfgField label="🎨 Estética del calendario">
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, background:C.cream, padding:"12px 16px", borderRadius:12, border:`1.5px solid ${C.border}`, marginBottom:10 }}>
+              <div>
+                <div style={{ fontSize:12, color:C.text }}>Decoración de temporada</div>
+                <div style={{ fontSize:10, color:C.textSoft }}>Muestra los adornos navideños en el encabezado del 30 de noviembre al 6 de enero.</div>
+              </div>
+              <button type="button" role="switch" aria-label="Decoración de temporada" aria-checked={config.seasonalDecorations ?? true}
+                onClick={() => updateConfig("seasonalDecorations", !(config.seasonalDecorations ?? true))}
+                style={{ width:44, height:24, flexShrink:0, borderRadius:12, border:"none", background:(config.seasonalDecorations ?? true)?C.green:"#ddd", cursor:"pointer", position:"relative", transition:"background .2s" }}>
+                <span style={{ position:"absolute", width:20, height:20, borderRadius:"50%", background:"#fff", top:2, left:(config.seasonalDecorations ?? true)?22:2, transition:"left .2s" }} />
+              </button>
+            </div>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.cream, padding:"12px 16px", borderRadius:12, border:`1.5px solid ${C.border}` }}>
               <div>
                 <div style={{ fontSize:12, color:C.text }}>Colores dinámicos en fechas</div>

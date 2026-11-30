@@ -4,7 +4,7 @@ import { C } from "../../constants/colors.js"
 import { PAYMENT_METHODS } from "../../constants/data.js"
 import { fmt, apptTotal, apptPaidTotal, apptComisionTotal } from "../../utils/appointments.js"
 import { AnimatedNumber } from "../ui/index.jsx"
-import { MESES_ES, todayKey, fmtDate, fmtShort, nextWorkDay } from "../../utils/dates.js"
+import { MESES_ES, todayKey, fmtDate, fmtShort, nextWorkDay, showSeasonalDecorations } from "../../utils/dates.js"
 import { formatWaNumber, openWhatsAppLink, cleanClientName } from "../../utils/whatsapp.js"
 import { useIsMobile } from "../../hooks/useIsMobile.js"
 import { DailySummaryModal } from "../modals/DailySummaryModal.jsx"
@@ -29,6 +29,7 @@ export const AppHeader = memo(function AppHeader({
 }) {
   const isMobileNav = typeof window !== "undefined" && window.innerWidth <= 1100
   const tKey = todayKey()
+  const showHolidayGarland = showSeasonalDecorations(config.seasonalDecorations, tKey)
   const isLiquid = config?.liquidGlass ?? true
 
   // Appointments and scheduled turnos
@@ -366,7 +367,7 @@ export const AppHeader = memo(function AppHeader({
   return (
     <>
       <header
-        className={`app-header-main${activeView === "turnos" ? " header-turnos-active" : ""}`}
+        className={`app-header-main${activeView === "turnos" ? " header-turnos-active" : ""}${showHolidayGarland ? " header-holiday-garland" : ""}`}
         style={{
           background: isLiquid ? "rgba(255, 255, 255, 0.45)" : C.white,
           backdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
@@ -389,6 +390,7 @@ export const AppHeader = memo(function AppHeader({
           transition: isMobile ? "border-color .25s ease" : "none"
         }}
       >
+        {showHolidayGarland && <span className="header-holiday-lights" aria-hidden="true" />}
 
         {/* Left Container (Logo + Switcher) */}
         <div className="header-left-container">

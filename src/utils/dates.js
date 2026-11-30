@@ -8,6 +8,11 @@ export const toDateKey = (d) =>
 /** Today as "YYYY-MM-DD" */
 export const todayKey = () => toDateKey(new Date())
 
+export const showSeasonalDecorations = (enabled, dateKey = todayKey()) => {
+  const monthDay = dateKey.slice(5)
+  return (enabled ?? true) && (monthDay >= "11-30" || monthDay <= "01-06")
+}
+
 /** True if Mon–Sat */
 export const isWorkDay = (d) => { const day = d.getDay(); return day >= 1 && day <= 6 }
 

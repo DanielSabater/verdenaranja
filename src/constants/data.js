@@ -74,6 +74,7 @@ export const CONFIG_DEFAULT = {
   professionals:    PROFESSIONALS_DEFAULT.map(p => ({ ...p })),
   services:         SERVICES_DEFAULT.map(s => ({ ...s })),
   dynamicDateColors: true,
+  seasonalDecorations: true,
   blockedColor:     "rojo",
   blockedOpacity:   3,
   gridStyle:        "cards",
