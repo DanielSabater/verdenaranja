@@ -215,13 +215,10 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
     <AppointmentColorFade paid={appt.paid} arrived={appt.arrived} />
     <div className="appointment-card-name-price" style={{ paddingTop: badgeWidth > 12 ? 18 : 0 }}>
       <div className="appointment-card-name">
-        <span className="appointment-card-client-name">{name}</span>
         {phone && (
-          <span className="appointment-card-phone" tabIndex={0} aria-label={`Teléfono: ${phone}`}>
-            <span className="appointment-card-phone-short" aria-hidden="true">{phone.replace(/\D/g, '').slice(-4)}</span>
-            <span className="appointment-card-phone-full" aria-hidden="true">{phone}</span>
-          </span>
+          <span className="appointment-card-phone">{phone}</span>
         )}
+        <span className="appointment-card-client-name">{name}</span>
       </div>
     </div>
     {appt.notes?.trim() && <div className="appointment-card-note" title={appt.notes}><mark className="appointment-note-label">📝 {appt.notes}</mark></div>}

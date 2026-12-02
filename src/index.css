@@ -1592,33 +1592,18 @@ select {
 .appt-card .appointment-card-tip { flex-shrink: 0; font: 9px/11px Georgia, serif; white-space: nowrap; }
 .appt-card .appointment-card-name {
   min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  display: flow-root;
   font: bold 14px/17px Georgia, serif;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.appt-card .appointment-card-client-name { flex: 1; min-width: 0; }
 .appt-card .appointment-card-phone {
-  flex-shrink: 0;
-  max-inline-size: 100%;
-  z-index: 11;
-  margin-left: auto;
+  float: right;
+  max-inline-size: calc(100% - 6px);
+  margin-inline-start: 6px;
   font: normal 12px/17px Georgia, serif;
   color: #5a7060;
-  white-space: nowrap;
-}
-.appointment-card-phone-full {
-  display: none;
-  white-space: normal;
   overflow-wrap: anywhere;
-}
-.appointment-card-phone:is(:hover, :focus-visible) > .appointment-card-phone-short {
-  display: none;
-}
-.appointment-card-phone:is(:hover, :focus-visible) > .appointment-card-phone-full {
-  display: block;
 }
 .appt-card:has(.appointment-card-phone) .appointment-card-drag-hint { display: none; }
 

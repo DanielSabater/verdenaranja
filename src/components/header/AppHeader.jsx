@@ -54,7 +54,7 @@ export const AppHeader = memo(function AppHeader({
     })
 
     Object.entries(appointments).forEach(([k, appt]) => {
-      if (!appt || appt.isBlocked || appt.isNote || appt.paid) return
+      if (!appt || appt.isBlocked || appt.isNote || appt.isUnblockOverride || appt.paid) return
       const profId = appt.profId || k.split("||")[0]
       const ramaOfProf = profRamaMap.get(profId)
       if (ramaOfProf && counts[ramaOfProf] !== undefined) {
