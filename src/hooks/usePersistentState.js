@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { createClient } from "@supabase/supabase-js"
 import { CONFIG_DEFAULT } from "../constants/data.js"
+import { applyAppointmentPrices, changeServicePrice, getAppointmentPriceChanges } from "../utils/appointmentPrices.js"
 import { cellKey } from "../utils/appointments.js"
 import { acceptAgendaVersion, enqueueAutosave } from "../utils/agendaSync.js"
 
@@ -157,6 +158,8 @@ export function usePersistentState(currentDate) {
     return initial
   })
   const [config,     setConfig]     = useState(() => lsRead("config") || CONFIG_DEFAULT)
+  const priceChanges = useMemo(() => getAppointmentPriceChanges(config), [config])
+  const pricedAgenda = useMemo(() => applyAppointmentPrices(allData, priceChanges), [allData, priceChanges])
   const [clientes,   setClientes]   = useState(() => lsRead("clientes") || [])
   const [gastos,     setGastos]     = useState(() => lsRead("gastos") || [])
   const [sueldos,    setSueldos]    = useState(() => lsRead("sueldos") || {})
@@ -577,14 +580,20 @@ export function usePersistentState(currentDate) {
   const setAppointments = (updater) => {
     dirtyKeys.current.add(`day:${currentDate}`)
     setAllData(prev => {
-      const current = prev[currentDate] || {}
+      const stored = prev[currentDate] || {}
+      // Al cobrar, se guarda la tarifa vigente junto con el cobro.
+      const current = applyAppointmentPrices({ [currentDate]: stored }, priceChanges)[currentDate]
       const next = typeof updater === "function" ? updater(current) : updater
       Object.keys(current).forEach(k => {
         if (!next[k]) {
           deletedCellsRef.current.set(`${currentDate}:${k}`, Date.now())
         }
       })
-      return { ...prev, [currentDate]: next }
+      const updated = { ...next }
+      for (const key of Object.keys(updated)) {
+        if (updated[key] === current[key] && Object.hasOwn(stored, key)) updated[key] = stored[key]
+      }
+      return { ...prev, [currentDate]: updated }
     })
   }
 
@@ -747,6 +756,11 @@ export function usePersistentState(currentDate) {
     setConfig(updater)
   }
 
+  const updateServicePrice = (id, price) => {
+    const changedAt = new Date()
+    setConfigUser(previous => changeServicePrice(previous, id, price, changedAt))
+  }
+
   const setClientesUser = (updater) => {
     dirtyKeys.current.add("clientes")
     setClientes(updater)
@@ -866,10 +880,10 @@ export function usePersistentState(currentDate) {
 
   return {
     loaded, saveStatus, connStatus,
-    allData,   setAppointments, rescheduleAppointment, copyAppointment, deleteAppointment, restoreAppointment,
+    allData: pricedAgenda, setAppointments, rescheduleAppointment, copyAppointment, deleteAppointment, restoreAppointment,
     updateClientNameInAppointments,
     allArqueos, setArqueo,
-    config,    setConfig: setConfigUser,
+    config, setConfig: setConfigUser, updateServicePrice,
     clientes,  setClientes: setClientesUser,
     gastos,    setGastos: setGastosUser,
     sueldos,   setSueldos: setSueldosUser,

@@ -8,11 +8,12 @@ import { DEFAULT_WA_REMINDER_TEMPLATE, generateReminderMessage, resolveReminderT
 
 // ─── Config View ──────────────────────────────────────────────────────────────
 
-export default function ConfigView({ planillaRamas = ["manos"], config, setConfig, allData, gastos, sueldos, stock = [], clientes, todoTasks = [], todoHistory = [], onLogout, restoreBackup }) {
+export default function ConfigView({ planillaRamas = ["manos"], config, setConfig, updateServicePrice, allData, gastos, sueldos, stock = [], clientes, todoTasks = [], todoHistory = [], onLogout, restoreBackup }) {
   const [seccion, setSeccion] = useState("empresa");
   const [waPreviewDay, setWaPreviewDay] = useState("manana")
   const [emojiPicker,  setEmojiPicker]  = useState(null)
   const [svcFilter,    setSvcFilter]    = useState({ cat:"all", search:"" })
+  const [priceDraft, setPriceDraft] = useState(null)
   const [newSvcModal,  setNewSvcModal]  = useState(false)
   const [newSvc,       setNewSvc]       = useState({ name:"", duration:0, price:0, category:"manos", icon:"💅", rama:"manos" })
   const [newCatModal,  setNewCatModal]  = useState(false)
@@ -1525,10 +1526,21 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
                                 <span style={{ fontSize: 11, color: C.textSoft, fontWeight: "bold", marginRight: 4 }}>$</span>
                                 <input
                                   type="text"
-                                  value={Number(svc.price).toLocaleString("es-AR")}
+                                  value={priceDraft?.id === svc.id ? priceDraft.value : Number(svc.price).toLocaleString("es-AR")}
                                   onChange={e => {
-                                    const raw = e.target.value.replace(/\./g, "").replace(/[^\d]/g, "")
-                                    updateSvc(svc.id, "price", raw === "" ? 0 : parseInt(raw) || 0)
+                                    const raw = e.target.value.replace(/[^\d]/g, "")
+                                    const price = Number(raw)
+                                    if (Number.isSafeInteger(price)) {
+                                      setPriceDraft({ id: svc.id, value: raw ? price.toLocaleString("es-AR") : "" })
+                                    }
+                                  }}
+                                  onBlur={() => {
+                                    if (priceDraft?.id !== svc.id) return
+                                    updateServicePrice(svc.id, Number(priceDraft.value.replace(/\./g, "")))
+                                    setPriceDraft(null)
+                                  }}
+                                  onKeyDown={e => {
+                                    if (e.key === "Enter") e.currentTarget.blur()
                                   }}
                                   style={{ border: "none", width: "100%", height: "100%", fontSize: 11, textAlign: "right", color: C.orange, fontWeight: "bold", background: "transparent", outline: "none", padding: 0 }}
                                 />
