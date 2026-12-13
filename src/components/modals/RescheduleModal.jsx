@@ -47,17 +47,22 @@ export function RescheduleContent({
     return getApptClientPhone(appt, clientes)
   }, [appt, clientes])
 
-  // Fecha por defecto: la misma semana próxima (+7 días)
-  const defaultTargetDate = useMemo(() => {
-    return addCalendarDays(fromDate, 7)
-  }, [fromDate])
-
-  const [targetDate, setTargetDate] = useState(defaultTargetDate)
-  const [calMonth, setCalMonth] = useState(() => defaultTargetDate.slice(0, 7))
+  const [targetDate, setTargetDate] = useState(todayKey)
+  const [calMonth, setCalMonth] = useState(() => todayKey().slice(0, 7))
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [targetProfId, setTargetProfId] = useState(appt.profId)
-  const [selectedHour, setSelectedHour] = useState(appt.hour || "09:00")
+  const [selectedHour, setSelectedHour] = useState(null)
   const [sendWhatsApp, setSendWhatsApp] = useState(Boolean(clientPhone))
+
+  const selectTargetDate = (date) => {
+    if (date !== targetDate) setSelectedHour(null)
+    setTargetDate(date)
+  }
+
+  const selectTargetProfessional = (id) => {
+    if (id !== targetProfId) setSelectedHour(null)
+    setTargetProfId(id)
+  }
 
   // Profesional de origen
   const origProf = useMemo(() => {
@@ -94,18 +99,19 @@ export function RescheduleContent({
 
   // Sincronizar estado cuando cambie el turno recibido
   useEffect(() => {
-    const nextDate = addCalendarDays(fromDate, 7)
-    setTargetDate(nextDate)
-    setCalMonth(nextDate.slice(0, 7))
+    const today = todayKey()
+    setTargetDate(today)
+    setCalMonth(today.slice(0, 7))
     setCalendarOpen(false)
     setTargetProfId(appt.profId)
-    setSelectedHour(appt.hour || "09:00")
+    setSelectedHour(null)
     setSendWhatsApp(Boolean(clientPhone))
   }, [apptData, clientPhone])
 
   // Si la profesional seleccionada no pertenece a la plantilla activa, corregir
   useEffect(() => {
     if (activeProfessionals.length > 0 && !activeProfessionals.some(p => String(p.id) === String(targetProfId))) {
+      setSelectedHour(null)
       setTargetProfId(activeProfessionals[0].id)
     }
   }, [activeProfessionals, targetProfId])
@@ -125,19 +131,11 @@ export function RescheduleContent({
     })
   }, [appt, targetDayAppts, targetProfId, ignoreKey, curTargetProf, targetDate])
 
-  // Auto-seleccionar horario válido si el seleccionado queda inválido
   useEffect(() => {
-    const currentCheck = hoursAvailability.find(h => h.hour === selectedHour)
-    if (!currentCheck || !currentCheck.available) {
-      const origCheck = hoursAvailability.find(h => h.hour === appt.hour)
-      if (origCheck && origCheck.available) {
-        setSelectedHour(appt.hour)
-      } else {
-        const firstAvail = hoursAvailability.find(h => h.available)
-        setSelectedHour(firstAvail ? firstAvail.hour : null)
-      }
+    if (selectedHour && !hoursAvailability.some(hour => hour.hour === selectedHour && hour.available)) {
+      setSelectedHour(null)
     }
-  }, [hoursAvailability, selectedHour, appt.hour])
+  }, [hoursAvailability, selectedHour])
 
   const selectedPlacement = hoursAvailability.find(h => h.hour === selectedHour)?.placement
   const isSelectedAvailable = selectedPlacement?.canDrop
@@ -298,7 +296,7 @@ export function RescheduleContent({
                     key={preset.label}
                     type="button"
                     onClick={() => {
-                      setTargetDate(calculatedDate)
+                      selectTargetDate(calculatedDate)
                       setCalMonth(calculatedDate.slice(0, 7))
                     }}
                     style={{
@@ -445,7 +443,7 @@ export function RescheduleContent({
                         type="button"
                         disabled={isSun}
                         onClick={() => {
-                          setTargetDate(dk)
+                          selectTargetDate(dk)
                           setCalendarOpen(false)
                         }}
                         title={isSun ? "Domingo cerrado" : (hasAppts ? `${day} (con turnos)` : `${day}`)}
@@ -513,7 +511,7 @@ export function RescheduleContent({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setTargetProfId(p.id)}
+                    onClick={() => selectTargetProfessional(p.id)}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -672,7 +670,7 @@ export function RescheduleContent({
           }}>
             <div style={{ textAlign: "center" }}>
               <span style={{ color: C.textSoft }}>Se moverá a: </span>
-              <strong>{fmtDate(targetDate)}</strong> a las <strong>{selectedHour || "--:--"} hs</strong> con <strong>{curTargetProf.name}</strong>
+              <strong>{fmtDate(targetDate)}</strong>{selectedHour ? <> a las <strong>{selectedHour} hs</strong></> : null} con <strong>{curTargetProf.name}</strong>{!selectedHour && " · Elegí un horario"}
             </div>
             {isSameAsOriginal && (
               <span style={{ fontSize: 11, color: C.orange, fontWeight: "bold" }}>
