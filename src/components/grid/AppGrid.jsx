@@ -169,7 +169,7 @@ function AppointmentColorFade({ paid, arrived }) {
 }
 
 // Contenido compartimentado: los controles inferiores conservan sus posiciones y callbacks.
-function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing, liveHour, liveEndHour, badgeWidth, footerCountdown }) {
+function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing, liveHour, liveEndHour, badgeWidth, footerCountdown, onWhatsApp }) {
   const { phone, cleanName } = getApptClientPhone(appt, clientes)
   const name = cleanName || cleanClientName(appt.client) || appt.client
   const paymentIds = [...new Set((appt.paymentSplits || []).filter(part => Number(part.amount) > 0).map(part => part.methodId))]
@@ -215,9 +215,17 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
     <AppointmentColorFade paid={appt.paid} arrived={appt.arrived} />
     <div className="appointment-card-name-price" style={{ paddingTop: badgeWidth > 12 ? 18 : 0 }}>
       <div className="appointment-card-name">
-        {phone && (
-          <span className="appointment-card-phone">{phone}</span>
-        )}
+        {phone && (onWhatsApp ? (
+          <button type="button" className="appointment-card-phone appointment-card-phone-action"
+            onMouseDown={event => event.stopPropagation()}
+            onDoubleClick={event => event.stopPropagation()}
+            onClick={event => { event.stopPropagation(); onWhatsApp() }}
+            aria-label={`${appt.waSent ? "Reenviar" : "Enviar"} recordatorio por WhatsApp al ${phone}`}
+            title={appt.waSent && appt.waSentAt ? `Recordatorio enviado a las ${appt.waSentAt}. Reenviar por WhatsApp.` : "Enviar recordatorio por WhatsApp"}>
+            <span className="appointment-card-phone-number">{phone}{appt.waSent && <sup aria-hidden="true">✓</sup>}</span>
+            <span className="appointment-card-phone-icon" aria-hidden="true"><WhatsAppIcon size={16} /></span>
+          </button>
+        ) : <span className="appointment-card-phone">{phone}</span>)}
         <span className="appointment-card-client-name">{name}</span>
       </div>
     </div>
@@ -250,8 +258,9 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
       {footerCountdown && !isResizing ? <span className="appointment-card-countdown" aria-label={footerCountdown.description}>{footerCountdown.label}</span> : <>
       {appt.tip > 0 && !isResizing && <span className="appointment-card-tip" style={{ color: C.gold }} aria-label={`Propina: ${fmt(appt.tip)}`}>🎁 {fmt(appt.tip)}</span>}
       {(footerCountdown || !(appt.tip > 0) || isResizing) && <span className="appointment-card-duration" aria-label={!isResizing ? footerCountdown?.description : undefined}>
-        {isResizing ? `${liveHour} – ${liveEndHour}` : footerCountdown?.label || `${apptDur(appt)} min`}
+        {isResizing ? `${liveHour} – ${liveEndHour}` : footerCountdown?.label || `${appt.adjustedSlots ? appt.adjustedSlots * 30 : apptDur(appt)} min`}
       </span>}
+      {appt.adjustedSlots > 0 && !isResizing && <span title={`Reservado: ${appt.adjustedSlots * 30} min · Duración prevista: ${appt.originalSlots * 30} min`} aria-label={`Horario reducido a ${appt.adjustedSlots * 30} minutos`}>⚠️</span>}
       {paymentLabel && <span className="appointment-card-duration" title={paymentLabel}>{paymentIcon && <span aria-hidden="true">{paymentIcon} </span>}{paymentLabel}</span>}
       </>}
     </div>
@@ -1560,7 +1569,7 @@ export function AppGrid({
                   (() => {
                     const tStart = HOURS.indexOf(dropTarget.hour)
                     const curIdx = HOURS.indexOf(hour)
-                    const slotsCount = dropTarget.willTruncate ? (dropTarget.availableSlots || 1) : dragSlots
+                    const slotsCount = dropTarget.availableSlots || dragSlots
                     return tStart >= 0 && curIdx >= tStart && curIdx < tStart + slotsCount
                   })()
                 )
@@ -1873,6 +1882,7 @@ export function AppGrid({
                                <>
                                  <AppointmentCardDetails appt={appt} clientes={clientes} compact={liveSlots <= 1} isMobile={isMobile}
                                    footerCountdown={footerCountdown}
+                                   onWhatsApp={appt.paid ? undefined : () => handleSendWaReminder(k, appt, prof)}
                                    isResizing={isResizing} liveHour={liveHour} liveEndHour={liveEndHour}
                                    badgeWidth={isSelectedForMultiPay ? (isMobile ? 50 : 58) : 12} />
                                </>
@@ -1913,46 +1923,6 @@ export function AppGrid({
                             </div>
                           ) : (
                             <div className="appointment-card-actions" style={{ position: "absolute", bottom: 5, right: 5, display: "flex", alignItems: "center", gap: isMobile ? 3 : 4, zIndex: 5 }}>
-                              {!appt.isNote && !appt.paid && (
-                                <button
-                                  type="button"
-                                  className="appointment-card-whatsapp"
-                                  onMouseDown={e => e.stopPropagation()}
-                                  onClick={e => {
-                                    e.stopPropagation()
-                                    handleSendWaReminder(k, appt, prof)
-                                  }}
-                                  style={{
-                                    background: "transparent",
-                                    border: "none",
-                                    padding: "2px 2px",
-                                    width: isMobile ? 18 : 20,
-                                    height: isMobile ? 18 : 20,
-                                    cursor: "pointer",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    color: "#9ca3af",
-                                    opacity: appt.waSent ? 0.45 : 0.75,
-                                    transition: "all .15s ease",
-                                    outline: "none",
-                                  }}
-                                  onMouseEnter={e => {
-                                    e.currentTarget.style.color = "#4b5563"
-                                    e.currentTarget.style.opacity = "1"
-                                    e.currentTarget.style.transform = "scale(1.15)"
-                                  }}
-                                  onMouseLeave={e => {
-                                    e.currentTarget.style.color = "#9ca3af"
-                                    e.currentTarget.style.opacity = appt.waSent ? "0.45" : "0.75"
-                                    e.currentTarget.style.transform = "scale(1)"
-                                  }}
-                                  title={appt.waSent ? `Recordatorio enviado a las ${appt.waSentAt || ""}. Clic para reenviar por WhatsApp.` : "Enviar recordatorio por WhatsApp a la clienta"}
-                                >
-                                  <WhatsAppIcon size={isMobile ? 14 : 15} color="currentColor" />
-                                  {appt.waSent && <span style={{ fontSize: 7, marginLeft: 1, fontWeight: "bold", color: "#6b7280" }}>✓</span>}
-                                </button>
-                              )}
                               <ArrivalPayControl arrived={appt.arrived} isMobile={isMobile}
                                 amount={appt.isNote ? undefined : fmt(appt.paid ? apptPaidTotal(appt) : apptTotal(appt))}
                                 countdown={footerCountdown ? null : countdown}
@@ -3026,7 +2996,9 @@ export function AppGrid({
                 )
               }
               const canRemind = appt && !appt.isNote && !appt.isUnblockOverride && menuPos.date === currentDate
-              const hasReminderPhone = canRemind && formatWaNumber(getApptClientPhone(appt, clientes).phone).length >= 10
+              const reminderPhone = canRemind ? getApptClientPhone(appt, clientes).phone : ""
+              const hasReminderPhone = formatWaNumber(reminderPhone).length >= 10
+              const canAddReminderPhone = canRemind && !appt.paid && !reminderPhone
               return (
                 <>
                   <div style={{
@@ -3046,14 +3018,14 @@ export function AppGrid({
                   </div>
 
                   {canRemind && (
-                    <button type="button" className="appointment-context-action" disabled={!hasReminderPhone}
-                      title={hasReminderPhone ? 'Abrir recordatorio en WhatsApp' : 'El turno no tiene un teléfono válido guardado'}
+                    <button type="button" className="appointment-context-action" disabled={!hasReminderPhone && !canAddReminderPhone}
+                      title={hasReminderPhone ? 'Abrir recordatorio en WhatsApp' : canAddReminderPhone ? 'Agregar un teléfono para el recordatorio' : 'El turno no tiene un teléfono válido guardado'}
                       onClick={() => {
                         const prof = professionals.find(p => p.id === menuPos.profId)
-                        handleSendWaReminder(k, appt, prof, { fromContextMenu: true })
+                        handleSendWaReminder(k, appt, prof, { fromContextMenu: !canAddReminderPhone })
                         setMenuPos(null)
                       }}>
-                      <span aria-hidden="true"><WhatsAppIcon size={15} /></span><span>Enviar recordatorio</span>
+                      <span aria-hidden="true"><WhatsAppIcon size={15} /></span><span>{canAddReminderPhone ? "Agregar teléfono y enviar recordatorio" : "Enviar recordatorio"}</span>
                     </button>
                   )}
 
@@ -3089,10 +3061,14 @@ export function AppGrid({
                     </button>
                   )}
 
-                  {onCopyAppt && (
+                  {onCopyAppt && [
+                    { label: "Copiar turno", shortcut: "Ctrl+C / ⌘C", withoutServices: false },
+                    ...(!appointments[k]?.isNote ? [{ label: "Copiar sin servicios", withoutServices: true }] : []),
+                  ].map(({ label, shortcut, withoutServices }) => (
                     <button
+                      key={label}
                       onClick={() => {
-                        onCopyAppt(k)
+                        onCopyAppt(k, { withoutServices })
                         setMenuPos(null)
                       }}
                       style={{
@@ -3115,11 +3091,11 @@ export function AppGrid({
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <span style={{ fontSize: 14 }}>📋</span>
-                        <span>Copiar turno</span>
+                        <span>{label}</span>
                       </div>
-                      <span style={{ fontSize: 10, color: C.textSoft, fontFamily: "monospace" }}>Ctrl+C / ⌘C</span>
+                      {shortcut && <span style={{ fontSize: 10, color: C.textSoft, fontFamily: "monospace" }}>{shortcut}</span>}
                     </button>
-                  )}
+                  ))}
 
                   {onOpenReschedule && (
                     <button

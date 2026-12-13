@@ -2,7 +2,7 @@ import { useMobileNavigation } from "./hooks/useMobileBack.js"
 import { useState, useRef, useCallback, useMemo, useEffect } from "react"
 import { C } from "./constants/colors.js"
 import { PAYMENT_METHODS, HOURS, APP_VERSION, getModalOverlayStyle } from "./constants/data.js"
-import { fmt, cellKey, apptTotal, apptDur, apptPaidTotal, apptComisionableTotal, apptComisionTotal, createCommissionSnapshot, getApptSlots, isHourScheduleBlocked } from "./utils/appointments.js"
+import { applyAppointmentPlacement, appointmentWithoutServices, getAppointmentPlacement, fmt, cellKey, apptTotal, apptDur, apptPaidTotal, apptComisionableTotal, apptComisionTotal, createCommissionSnapshot, getApptSlots, isHourScheduleBlocked } from "./utils/appointments.js"
 import { toDateKey, todayKey, isWorkDay, nextWorkDay, addMonths, DIAS_ES, MESES_ES, fmtDate } from "./utils/dates.js"
 import { normalizeStr, formatWaNumber, generateRescheduleMessage, openWhatsAppLink } from "./utils/whatsapp.js"
 import { useIsMobile } from "./hooks/useIsMobile.js"
@@ -22,6 +22,8 @@ import ContabilidadView from "./components/views/ContabilidadView.jsx"
 import ConfigView from "./components/views/ConfigView.jsx"
 import ClientesView from "./components/views/ClientesView.jsx"
 import Login from "./components/Login.jsx"
+import MoneyInput from "./components/ui/MoneyInput.jsx"
+import { formatArgentineMoney, parseArgentineMoney } from "./utils/argentineMoney.js"
 import { Overlay, ModalHeader, Field, GhostBtn, SolidBtn, inputStyle, modalBox } from "./components/ui/index.jsx"
 
 const CELL_H = 100
@@ -300,19 +302,23 @@ export default function App() {
   const [quickGastoModal, setQuickGastoModal] = useState(false)
   const [quickGastoForm, setQuickGastoForm] = useState({ descripcion: "", monto: "", metodoPago: "efectivo", tipo: "gasto" })
   const descRef = useRef(null)
-  const montoRef = useRef(null)
+  const quickAmountRef = useRef(null)
 
   useEffect(() => {
     if (quickGastoModal) {
       setQuickGastoForm({ descripcion: "", monto: "", metodoPago: "efectivo", tipo: "gasto" })
-      setTimeout(() => descRef.current?.focus(), 50)
     }
   }, [quickGastoModal])
 
+  const selectQuickMovementType = (tipo) => {
+    setQuickGastoForm(previous => ({ ...previous, tipo }))
+    quickAmountRef.current?.focus()
+  }
+
   const handleQuickGastoSave = () => {
-    if (!quickGastoForm.monto) return
+    const parsedMonto = parseArgentineMoney(quickGastoForm.monto)
+    if (!Number.isFinite(parsedMonto) || parsedMonto <= 0) return
     const isIngreso = quickGastoForm.tipo === "ingreso"
-    const parsedMonto = Math.abs(parseFloat(quickGastoForm.monto) || 0)
     const finalMonto = isIngreso ? String(-parsedMonto) : String(parsedMonto)
     setGastos(p => [...p, {
       id: Date.now(),
@@ -326,24 +332,20 @@ export default function App() {
     setQuickGastoModal(false)
   }
 
-  const handleMontoKeyDown = (e) => {
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setQuickGastoForm(p => ({ ...p, monto: String((parseFloat(p.monto) || 0) + 1000) }))
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setQuickGastoForm(p => ({ ...p, monto: String(Math.max(0, (parseFloat(p.monto) || 0) - 1000)) }))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      handleQuickGastoSave()
-    }
+  const stepQuickAmount = (step) => {
+    setQuickGastoForm(previous => ({
+      ...previous,
+      monto: formatArgentineMoney(Math.max(0, (parseArgentineMoney(previous.monto) || 0) + step), { showZeroCents: false })
+    }))
   }
 
-  const handleMontoWheel = (e) => {
-    if (e.deltaY < 0) {
-      setQuickGastoForm(p => ({ ...p, monto: String((parseFloat(p.monto) || 0) + 1000) }))
-    } else if (e.deltaY > 0) {
-      setQuickGastoForm(p => ({ ...p, monto: String(Math.max(0, (parseFloat(p.monto) || 0) - 1000)) }))
+  const handleMontoKeyDown = (event) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      stepQuickAmount(event.key === 'ArrowUp' ? 1000 : -1000)
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      descRef.current?.focus()
     }
   }
   const [sueldoPeriod, setSueldoPeriod] = useState(() => {
@@ -832,12 +834,13 @@ export default function App() {
     setTruncateToast(null)
   }, [appointments, currentDate])
 
-  const handleCopyAppt = useCallback((key) => {
+  const handleCopyAppt = useCallback((key, { withoutServices = false } = {}) => {
     const a = appointments[key]
     if (!a || a.isBlocked || a.isUnblockOverride) return
     setClipboardAppt({
       mode: "copy",
-      appt: a,
+      withoutServices,
+      appt: withoutServices ? appointmentWithoutServices(a) : a,
       fromDate: currentDate,
       fromKey: key
     })
@@ -878,9 +881,21 @@ export default function App() {
     return false
   }, [appointments])
 
+  const getMovePlacement = useCallback((appt, profId, hour, ignoreKey) => {
+    const prof = config.professionals.find(item => String(item.id) === String(profId))
+    return getAppointmentPlacement(appt, hour, slot =>
+      isOccupied(profId, slot, ignoreKey) || isHourScheduleBlocked(prof, slot, currentDate, appointments))
+  }, [appointments, config.professionals, currentDate, isOccupied])
+
+  const showPlacementWarning = (placement) => {
+    setTruncateToast(`⚠️ Ajustado a ${placement.durationMins} min · Duración prevista: ${placement.requestedSlots * 30} min`)
+    clearTimeout(truncateToastTimerRef.current)
+    truncateToastTimerRef.current = setTimeout(() => setTruncateToast(null), 5000)
+  }
+
   const handlePasteAppt = useCallback((toProfId, toHour) => {
     if (!clipboardAppt) return
-    const { mode, appt, fromDate, fromKey } = clipboardAppt
+    const { mode, appt, fromDate, fromKey, withoutServices } = clipboardAppt
     const toKey = cellKey(toProfId, toHour)
 
     if (mode === "cut" && fromDate === currentDate && fromKey === toKey) {
@@ -889,21 +904,9 @@ export default function App() {
     }
 
     const ignoreKey = (mode === "cut" && fromDate === currentDate) ? fromKey : null
-    const requestedSlots = getApptSlots(appt)
-    const idx = HOURS.indexOf(toHour)
-    if (idx < 0) return
-
-    let canFit = true
-    for (let s = 0; s < requestedSlots; s++) {
-      const checkHour = HOURS[idx + s]
-      if (!checkHour || isOccupied(toProfId, checkHour, ignoreKey)) {
-        canFit = false
-        break
-      }
-    }
-
-    if (!canFit) {
-      setTruncateToast(`⚠️ No hay espacio suficiente (${requestedSlots * 30} min) en ese horario`)
+    const placement = getMovePlacement(appt, toProfId, toHour, ignoreKey)
+    if (!placement.canDrop || (mode === "copy" && placement.willTruncate)) {
+      setTruncateToast("⚠️ No hay espacio suficiente en ese horario")
       setTimeout(() => setTruncateToast(null), 3500)
       return
     }
@@ -914,11 +917,15 @@ export default function App() {
         fromKey,
         toDate: currentDate,
         toProfId,
-        toHour
+        toHour,
+        placement
       })
       setClipboardAppt(null)
-      setTruncateToast(`✓ Turno movido · ${toHour}`)
-      setTimeout(() => setTruncateToast(null), 3000)
+      if (placement.willTruncate) showPlacementWarning(placement)
+      else {
+        setTruncateToast(`✓ Turno movido · ${toHour}`)
+        setTimeout(() => setTruncateToast(null), 3000)
+      }
 
       const toProfName = (config?.professionals || []).find(p => p.id === toProfId)?.name || "Profesional"
       recordHistory({
@@ -937,6 +944,7 @@ export default function App() {
           fromProfId: appt.profId,
           toProfId,
           fromHour: appt.hour,
+          previousAdjustment: { slots: appt.adjustedSlots, originalSlots: appt.originalSlots },
           toHour
         }
       })
@@ -946,7 +954,8 @@ export default function App() {
         fromKey,
         toDate: currentDate,
         toProfId,
-        toHour
+        toHour,
+        withoutServices
       })
       setClipboardAppt(null)
       setTruncateToast(`✓ Turno pegado · ${toHour}`)
@@ -962,7 +971,7 @@ export default function App() {
         details: `Copiado con portapapeles a ${toProfName} (${toHour} hs)`
       })
     }
-  }, [clipboardAppt, currentDate, isOccupied, rescheduleAppointment, copyAppointment, config?.professionals, recordHistory])
+  }, [clipboardAppt, currentDate, getMovePlacement, rescheduleAppointment, copyAppointment, config?.professionals, recordHistory])
 
   const handleRestoreDeletedAppt = useCallback((entry) => {
     if (!entry || !entry.payload?.deletedAppt) return
@@ -999,7 +1008,7 @@ export default function App() {
 
   const handleRevertMoveAppt = useCallback((entry) => {
     if (!entry || !entry.payload?.fromKey) return
-    const { fromKey, toKey, fromDate, toDate, fromProfId, fromHour } = entry.payload
+    const { fromKey, toKey, fromDate, toDate, fromProfId, fromHour, previousAdjustment } = entry.payload
 
     const targetDay = allData[fromDate] || {}
     if (targetDay[fromKey]) {
@@ -1021,7 +1030,12 @@ export default function App() {
       fromKey: toKey,
       toDate: fromDate,
       toProfId: fromProfId,
-      toHour: fromHour
+      toHour: fromHour,
+      placement: previousAdjustment && {
+        willTruncate: Boolean(previousAdjustment.slots),
+        availableSlots: previousAdjustment.slots,
+        requestedSlots: previousAdjustment.originalSlots,
+      }
     })
 
     setHistoryLog(prev => {
@@ -1041,33 +1055,9 @@ export default function App() {
     setTimeout(() => setTruncateToast(null), 3500)
   }, [allData, rescheduleAppointment, recordHistory])
 
-  const checkDropStatus = useCallback((dragKey, targetProfId, targetHour) => {
-    const a = appointments[dragKey]
-    if (!a) return { canDrop: false }
-    const idx = HOURS.indexOf(targetHour)
-    if (idx < 0) return { canDrop: false }
-    // La celda inicial debe estar libre
-    if (isOccupied(targetProfId, targetHour, dragKey)) {
-      return { canDrop: false }
-    }
-    const requestedSlots = getApptSlots(a)
-    let availableSlots = 1
-    for (let s = 1; s < requestedSlots; s++) {
-      const checkHour = HOURS[idx + s]
-      if (!checkHour || isOccupied(targetProfId, checkHour, dragKey)) {
-        break
-      }
-      availableSlots++
-    }
-    const willTruncate = availableSlots < requestedSlots
-    return {
-      canDrop: true,
-      willTruncate,
-      availableSlots,
-      requestedSlots,
-      durationMins: availableSlots * 30,
-    }
-  }, [appointments, isOccupied])
+  const checkDropStatus = useCallback((dragKey, targetProfId, targetHour) =>
+    getMovePlacement(appointments[dragKey], targetProfId, targetHour, dragKey),
+    [appointments, getMovePlacement])
 
   const canDrop = useCallback((dragKey, targetProfId, targetHour) => {
     return checkDropStatus(dragKey, targetProfId, targetHour).canDrop
@@ -1155,6 +1145,7 @@ export default function App() {
           fromProfId: originalAppt.profId,
           toProfId: targetProfId,
           fromHour: originalAppt.hour,
+          previousAdjustment: { slots: originalAppt.adjustedSlots, originalSlots: originalAppt.originalSlots },
           toHour: targetHour
         }
       })
@@ -1164,7 +1155,12 @@ export default function App() {
           if (!moved) return prev
           const n = { ...prev }
           delete n[destKey]
-          n[key] = { ...moved, profId: originalAppt.profId, hour: originalAppt.hour }
+          const restored = applyAppointmentPlacement(moved, {
+            willTruncate: Boolean(originalAppt.adjustedSlots),
+            availableSlots: originalAppt.adjustedSlots,
+            requestedSlots: originalAppt.originalSlots,
+          })
+          n[key] = { ...restored, profId: originalAppt.profId, hour: originalAppt.hour }
           return n
         })
       })
@@ -1172,37 +1168,15 @@ export default function App() {
 
     setAppointments(prev => {
       const next = { ...prev }; const appt = next[key]; delete next[key]
-      const svcDur = Array.isArray(appt.services) && appt.services.length > 0
-        ? appt.services.reduce((s, sv) => s + (sv?.duration || 0), 0)
-        : 0
-
-      const updatedAppt = {
-        ...appt,
+      next[cellKey(targetProfId, targetHour)] = {
+        ...applyAppointmentPlacement(appt, status),
         id: appt.id || (Date.now().toString() + Math.random().toString(36).substring(2, 7)),
         profId: targetProfId,
         hour: targetHour,
       }
-
-      if (status.willTruncate) {
-        updatedAppt.originalSlots = status.requestedSlots
-        updatedAppt.isTruncatedInSlot = true
-      } else {
-        delete updatedAppt.originalSlots
-        delete updatedAppt.isTruncatedInSlot
-        if (svcDur > 0) {
-          delete updatedAppt.manualSlots
-          delete updatedAppt.manualDur
-        }
-      }
-
-      next[cellKey(targetProfId, targetHour)] = updatedAppt
       return next
     })
-    if (status.willTruncate && !originalAppt?.isBlocked) {
-      setTruncateToast(`⚠️ Turno de ${status.requestedSlots * 30} min reubicado: se ajustó a ${status.durationMins} min para entrar en el hueco`)
-      if (truncateToastTimerRef.current) clearTimeout(truncateToastTimerRef.current)
-      truncateToastTimerRef.current = setTimeout(() => setTruncateToast(null), 3800)
-    }
+    if (status.willTruncate) showPlacementWarning(status)
     onDragEnd()
   }
 
@@ -1305,6 +1279,7 @@ export default function App() {
               manualSlots: finalSlots,
               manualDur: finalSlots * 30
             }
+            delete updated.adjustedSlots
             delete updated.originalSlots
             delete updated.isTruncatedInSlot
             next[newKey] = updated
@@ -1373,6 +1348,7 @@ export default function App() {
     toDate,
     toProfId,
     toHour,
+    placement,
     sendWhatsApp,
     clientPhone,
     clientName,
@@ -1381,8 +1357,9 @@ export default function App() {
     dateFormatted,
     turnoRama,
   }) => {
-    const moved = rescheduleAppointment({ fromDate, fromKey, toDate, toProfId, toHour })
-    if (!moved) return
+    if (!allData[fromDate]?.[fromKey]) return
+    rescheduleAppointment({ fromDate, fromKey, toDate, toProfId, toHour, placement })
+    if (placement?.willTruncate) showPlacementWarning(placement)
 
     recordHistory({
       date: toDate,
@@ -1870,7 +1847,7 @@ export default function App() {
                   style={{ bottom: isMobile
                     ? (selectedMultiPayKeys?.length > 0 ? 'calc(200px + env(safe-area-inset-bottom))' : 'calc(140px + env(safe-area-inset-bottom))')
                     : (selectedMultiPayKeys?.length > 0 ? 144 : 86) }}>
-                  <span className="agenda-notice-message">{truncateToast || (clipboardAppt.mode === 'cut' ? '✂️ Turno listo para mover' : '📋 Turno copiado')}
+                  <span className="agenda-notice-message">{truncateToast || (clipboardAppt.mode === 'cut' ? '✂️ Turno listo para mover' : clipboardAppt.withoutServices ? '📋 Turno copiado sin servicios' : '📋 Turno copiado')}
                     {!truncateToast && <span className="agenda-notice-hint"> · Pegá en una celda vacía</span>}
                   </span>
                   <button type="button" aria-label={truncateToast ? 'Cerrar aviso' : 'Cancelar copiado o movimiento'}
@@ -2030,7 +2007,7 @@ export default function App() {
                 {/* Tabs */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, background: "#f3f3f3", borderRadius: 10, padding: 3 }}>
                   <button 
-                    onClick={() => setQuickGastoForm(p => ({ ...p, tipo: "gasto" }))} 
+                    onClick={() => selectQuickMovementType("gasto")}
                     style={{
                       padding: "6px 0",
                       borderRadius: 8,
@@ -2047,7 +2024,7 @@ export default function App() {
                     💸 Salida
                   </button>
                   <button 
-                    onClick={() => setQuickGastoForm(p => ({ ...p, tipo: "ingreso" }))} 
+                    onClick={() => selectQuickMovementType("ingreso")}
                     style={{
                       padding: "6px 0",
                       borderRadius: 8,
@@ -2066,27 +2043,24 @@ export default function App() {
                 </div>
                 
                 <div>
-                  <input 
-                    ref={descRef}
-                    value={quickGastoForm.descripcion} 
-                    onChange={e => setQuickGastoForm(p => ({ ...p, descripcion: e.target.value }))} 
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); montoRef.current?.focus() } }}
-                    placeholder={isIngreso ? "Origen del ingreso (ej: Venta de crema)" : "Descripción (opcional)"} 
-                    style={{ ...inputStyle, marginBottom: 8 }}
+                  <MoneyInput autoFocus inputRef={quickAmountRef} label="Monto" showZeroCents={false}
+                    value={quickGastoForm.monto}
+                    onChange={monto => setQuickGastoForm(previous => ({ ...previous, monto }))}
+                    onKeyDown={handleMontoKeyDown}
+                    onWheel={event => {
+                      if (document.activeElement === event.currentTarget && event.deltaY) stepQuickAmount(event.deltaY < 0 ? 1000 : -1000)
+                    }}
+                    style={inputStyle}
                   />
-                  <div style={{ position: "relative" }}>
-                    <span style={{ position: "absolute", left: 10, top: 10, color: C.textSoft, fontWeight: "bold", fontSize: 14 }}>$</span>
-                    <input 
-                      ref={montoRef}
-                      type="number" 
-                      value={quickGastoForm.monto} 
-                      onChange={e => setQuickGastoForm(p => ({ ...p, monto: e.target.value }))} 
-                      onKeyDown={handleMontoKeyDown}
-                      onWheel={handleMontoWheel}
-                      placeholder="0" 
-                      style={{ ...inputStyle, paddingLeft: 24 }}
-                    />
-                  </div>
+                  <input
+                    ref={descRef}
+                    aria-label="Observación"
+                    value={quickGastoForm.descripcion}
+                    onChange={event => setQuickGastoForm(previous => ({ ...previous, descripcion: event.target.value }))}
+                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); handleQuickGastoSave() } }}
+                    placeholder={isIngreso ? "Observación (ej: Venta de crema)" : "Observación (opcional)"}
+                    style={{ ...inputStyle, marginTop: 8 }}
+                  />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
@@ -2101,23 +2075,23 @@ export default function App() {
                   })}
                 </div>
 
-                <SolidBtn onClick={handleQuickGastoSave} disabled={!quickGastoForm.monto} color={accentColor} style={{ marginTop: 4 }}>
+                <SolidBtn onClick={handleQuickGastoSave} disabled={!(parseArgentineMoney(quickGastoForm.monto) > 0)} color={accentColor} style={{ marginTop: 4 }}>
                   {isIngreso ? "✅ Guardar Entrada" : "✅ Guardar Salida"}
                 </SolidBtn>
                 </div>
                 <section className="quick-movement-history" aria-label="Movimientos del día">
                   <div style={{ fontSize: 11, letterSpacing: 1.5, color: C.green, fontWeight: 'bold' }}>MOVIMIENTOS DEL DÍA</div>
                   <div style={{ margin: '10px 0 14px', color: C.textSoft, fontSize: 12 }}>
-                    {dayExpenses.length} salidas · <strong style={{ color: C.orange }}>{fmt(dayExpenseTotal)}</strong>
+                    {dayExpenses.length} salidas · <strong style={{ color: C.orange }}>${formatArgentineMoney(dayExpenseTotal, { showZeroCents: false })}</strong>
                   </div>
                   <div style={{ maxHeight: 270, overflowY: 'auto' }}>
                     {dayMovements.length === 0 ? <p style={{ color: C.textSoft, fontSize: 12, lineHeight: 1.6 }}>Todavía no hay movimientos registrados para este día.</p> : [...dayMovements].reverse().map(item => {
                       const incoming = item.tipo === 'ingreso' || Number(item.monto) < 0
                       const method = PAYMENT_METHODS.find(method => method.id === item.metodoPago)
                       return <div key={item.id} style={{ padding: '10px 0', borderBottom: `1px dotted ${C.border}` }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, fontSize: 12 }}>
+                          <strong style={{ color: incoming ? C.green : C.orange, whiteSpace: 'nowrap' }}>{incoming ? '+' : '−'}${formatArgentineMoney(Math.abs(Number(item.monto) || 0), { showZeroCents: false })}</strong>
                           <span style={{ overflowWrap: 'anywhere' }}>{item.descripcion || (incoming ? 'Entrada' : 'Salida')}</span>
-                          <strong style={{ color: incoming ? C.green : C.orange, whiteSpace: 'nowrap' }}>{incoming ? '+' : '−'}{fmt(Math.abs(Number(item.monto) || 0))}</strong>
                         </div>
                         <div style={{ color: C.textSoft, fontSize: 10, marginTop: 4 }}>{incoming ? 'Entrada' : 'Salida'} · {method?.label || 'Sin medio de pago indicado'}</div>
                       </div>

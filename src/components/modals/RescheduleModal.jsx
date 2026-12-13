@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react"
 import { C } from "../../constants/colors.js"
+import { HOURS } from "../../constants/data.js"
 import { fmtDate, toDateKey, todayKey, nextWorkDay, DIAS_ES, MESES_ES } from "../../utils/dates.js"
-import { fmt, apptTotal, apptDur, getApptSlots, getAvailableHoursForDay, hasRealAppointments } from "../../utils/appointments.js"
+import { fmt, apptTotal, apptDur, getApptSlots, checkSlotAvailability, getAppointmentPlacement, hasRealAppointments } from "../../utils/appointments.js"
 import { Overlay, ModalHeader, Field, GhostBtn, modalBox } from "../ui/index.jsx"
 import { getApptClientPhone, formatWaNumber, generateRescheduleMessage, openWhatsAppLink } from "../../utils/whatsapp.js"
 
@@ -117,8 +118,12 @@ export function RescheduleContent({
   // Disponibilidad de horarios para la profesional y fecha elegida
   const ignoreKey = fromDate === targetDate ? fromKey : null
   const hoursAvailability = useMemo(() => {
-    return getAvailableHoursForDay(targetDayAppts, targetProfId, neededSlots, ignoreKey, curTargetProf, targetDate)
-  }, [targetDayAppts, targetProfId, neededSlots, ignoreKey, curTargetProf, targetDate])
+    const check = hour => checkSlotAvailability(targetDayAppts, targetProfId, hour, 1, ignoreKey, curTargetProf, targetDate)
+    return HOURS.map(hour => {
+      const placement = getAppointmentPlacement(appt, hour, slot => !check(slot).available)
+      return { hour, available: placement.canDrop, reason: check(hour).reason, placement }
+    })
+  }, [appt, targetDayAppts, targetProfId, ignoreKey, curTargetProf, targetDate])
 
   // Auto-seleccionar horario válido si el seleccionado queda inválido
   useEffect(() => {
@@ -134,7 +139,8 @@ export function RescheduleContent({
     }
   }, [hoursAvailability, selectedHour, appt.hour])
 
-  const isSelectedAvailable = hoursAvailability.some(h => h.hour === selectedHour && h.available)
+  const selectedPlacement = hoursAvailability.find(h => h.hour === selectedHour)?.placement
+  const isSelectedAvailable = selectedPlacement?.canDrop
   const isSameAsOriginal = fromDate === targetDate && String(targetProfId) === String(appt.profId) && selectedHour === appt.hour
   const isConfirmDisabled = !selectedHour || !isSelectedAvailable || isSameAsOriginal
 
@@ -185,6 +191,7 @@ export function RescheduleContent({
       toDate: targetDate,
       toProfId: targetProfId,
       toHour: selectedHour,
+      placement: selectedPlacement,
       sendWhatsApp: sendWhatsApp && Boolean(clientPhone),
       clientPhone,
       clientName: cleanName || clientName,
@@ -543,7 +550,7 @@ export function RescheduleContent({
               gap: 6,
               padding: "4px 2px"
             }}>
-              {hoursAvailability.map(({ hour, available, reason }) => {
+              {hoursAvailability.map(({ hour, available, reason, placement }) => {
                 const isSelected = selectedHour === hour
                 const isOriginalHour = hour === appt.hour && fromDate === targetDate && String(targetProfId) === String(appt.profId)
 
@@ -579,6 +586,7 @@ export function RescheduleContent({
                     }}
                   >
                     {hour}
+                    {available && placement.willTruncate && <span aria-label={`Ajustado a ${placement.durationMins} minutos`}> ⚠️</span>}
                     {isSelected && (
                       <span style={{ fontSize: 10, marginLeft: 3 }}>✓</span>
                     )}
@@ -586,6 +594,12 @@ export function RescheduleContent({
                 )
               })}
             </div>
+
+            {selectedPlacement?.canDrop && selectedPlacement.willTruncate && (
+              <p role="status" style={{ color: "#92400e", fontSize: 12 }}>
+                ⚠️ Se reservarán {selectedPlacement.durationMins} min de los {selectedPlacement.requestedSlots * 30} min previstos.
+              </p>
+            )}
 
             {/* Aviso si no hay disponibilidad */}
             {!hoursAvailability.some(h => h.available) && (

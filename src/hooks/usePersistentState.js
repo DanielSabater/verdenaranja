@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react"
 import { createClient } from "@supabase/supabase-js"
 import { CONFIG_DEFAULT } from "../constants/data.js"
 import { applyAppointmentPrices, changeServicePrice, getAppointmentPriceChanges } from "../utils/appointmentPrices.js"
-import { cellKey } from "../utils/appointments.js"
+import { applyAppointmentPlacement, appointmentWithoutServices, cellKey } from "../utils/appointments.js"
 import { acceptAgendaVersion, enqueueAutosave } from "../utils/agendaSync.js"
 
 const SUPABASE_URL  = import.meta.env?.VITE_SUPABASE_URL || ""
@@ -597,7 +597,7 @@ export function usePersistentState(currentDate) {
     })
   }
 
-  const rescheduleAppointment = ({ fromDate, fromKey, toDate, toProfId, toHour }) => {
+  const rescheduleAppointment = ({ fromDate, fromKey, toDate, toProfId, toHour, placement }) => {
     dirtyKeys.current.add(`day:${fromDate}`)
     dirtyKeys.current.add(`day:${toDate}`)
     deletedCellsRef.current.set(`${fromDate}:${fromKey}`, Date.now())
@@ -618,7 +618,7 @@ export function usePersistentState(currentDate) {
 
       const toKey = cellKey(toProfId, toHour)
       const updatedAppt = {
-        ...movedAppt,
+        ...(placement ? applyAppointmentPlacement(movedAppt, placement) : movedAppt),
         id: movedAppt.id || (Date.now().toString() + Math.random().toString(36).substring(2, 7)),
         profId: toProfId,
         hour: toHour,
@@ -640,15 +640,15 @@ export function usePersistentState(currentDate) {
     return movedAppt
   }
 
-  const copyAppointment = ({ fromDate, fromKey, toDate, toProfId, toHour }) => {
+  const copyAppointment = ({ fromDate, fromKey, toDate, toProfId, toHour, withoutServices = false }) => {
     dirtyKeys.current.add(`day:${toDate}`)
 
     let copiedAppt = null
 
     setAllData(prev => {
       const fromDay = prev[fromDate] || {}
-      const source = fromDay[fromKey]
-      if (!source) {
+      const original = fromDay[fromKey]
+      if (!original) {
         console.warn(`[copyAppointment] Turno ${fromKey} no encontrado en ${fromDate}`)
         return prev
       }
@@ -656,6 +656,7 @@ export function usePersistentState(currentDate) {
       const toDay = { ...(prev[toDate] || {}) }
       const toKey = cellKey(toProfId, toHour)
 
+      const source = withoutServices ? appointmentWithoutServices(original) : original
       copiedAppt = {
         ...source,
         id: Date.now().toString(),

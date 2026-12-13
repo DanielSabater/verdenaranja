@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { C } from '../../constants/colors.js'
 import './DateActionsMenu.css'
 
+const POINTER_CLOSE_DELAY_MS = 2000
+
 export function DateActionsMenu({ items, isLiquid, awayFromToday }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   const trigger = useRef(null)
   const skipFocusOpen = useRef(false)
+  const closeTimer = useRef(null)
   const today = items.find(item => item.id === 'hoy')
   const options = items.filter(item => item.id !== 'hoy')
 
@@ -26,13 +29,24 @@ export function DateActionsMenu({ items, isLiquid, awayFromToday }) {
     return () => {
       document.removeEventListener('pointerdown', closeOutside, true)
       window.removeEventListener('keydown', closeEscape, true)
+      clearTimeout(closeTimer.current)
     }
   }, [open])
 
   return <div ref={root} className="date-actions-island date-more-actions" data-open={open}
     style={{ '--quick-menu-surface': isLiquid ? 'rgba(255,255,255,.75)' : C.white }}
-    onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true) }}
-    onPointerLeave={event => { if (event.pointerType === 'mouse') setOpen(false) }}
+    onPointerEnter={event => {
+      if (event.pointerType !== 'mouse') return
+      clearTimeout(closeTimer.current)
+      setOpen(true)
+    }}
+    onPointerLeave={event => {
+      if (!open || event.pointerType !== 'mouse') return
+      clearTimeout(closeTimer.current)
+      closeTimer.current = setTimeout(() => {
+        if (!root.current?.querySelector('.date-more-item:focus-visible')) setOpen(false)
+      }, POINTER_CLOSE_DELAY_MS)
+    }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
     onKeyDown={event => {
       if (!open || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
@@ -64,12 +78,12 @@ export function DateActionsMenu({ items, isLiquid, awayFromToday }) {
     <div className="date-more-menu-bridge" inert={open ? undefined : ''} aria-hidden={!open}>
       <div id="date-more-menu" className="date-more-menu" role="menu" aria-label="Acciones de la agenda">
         {options.map(item => <div className="date-more-option-island" key={item.id}>
-          <button type="button" role="menuitem" className="date-more-item" aria-label={item.label} title={item.label}
+          <button type="button" role="menuitem" className="date-more-item" data-action={item.id} aria-label={item.label} title={item.label}
             onClick={() => { setOpen(false); item.action() }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {item.id === 'buscar' ? <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>
-                : item.id === 'gasto' ? <><rect x="2" y="5" width="20" height="14" rx="2" /><circle cx="12" cy="12" r="3" /><path d="M6 12h.01M18 12h.01" /></>
-                : <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01" /></>}
+            <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {item.id === 'buscar' ? <><circle cx="10" cy="10" r="6" /><path d="m14.5 14.5 6 6M7.5 10h5" /></>
+                : item.id === 'gasto' ? <><path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14a2 2 0 0 1 2 2v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7" /><path d="M22 13h-5a2 2 0 0 0 0 4h5" /></>
+                : <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4" /></>}
             </svg>
           </button>
         </div>)}

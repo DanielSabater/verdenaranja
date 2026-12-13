@@ -1,8 +1,9 @@
 import React, { useRef, useLayoutEffect, useState } from 'react'
 import { moneyDraft, parseArgentineMoney, formatArgentineMoney, pastedArgentineMoney, moneyCaret } from '../../utils/argentineMoney.js'
 
-export default function MoneyInput({ value, onChange, max, style }) {
-  const input = useRef(null)
+export default function MoneyInput({ value, onChange, max, style, autoFocus, onKeyDown, onWheel, label, showZeroCents, inputRef }) {
+  const localInput = useRef(null)
+  const input = inputRef ?? localInput
   const caret = useRef(null)
   const [pasteError, setPasteError] = useState('')
   const [editRevision, setEditRevision] = useState(0)
@@ -22,10 +23,10 @@ export default function MoneyInput({ value, onChange, max, style }) {
   }
   return <span style={{ display: 'block', position: 'relative' }}>
     <span aria-hidden="true" style={{ position: 'absolute', left: 12, top: 12, color: 'inherit', pointerEvents: 'none' }}>$</span>
-    <input ref={input} required type="text" inputMode="decimal" placeholder="0,00" value={value} style={{ ...style, paddingLeft: 30 }}
+    <input ref={input} autoFocus={autoFocus} aria-label={label} onWheel={onWheel} required type="text" inputMode="decimal" placeholder={showZeroCents === false ? "0" : "0,00"} value={value} style={{ ...style, paddingLeft: 30 }}
       aria-invalid={pasteError ? true : undefined}
       onChange={event => update(event.target.value, event.target.selectionStart ?? event.target.value.length)}
-      onBlur={() => { const amount = parseArgentineMoney(value); if (Number.isFinite(amount)) onChange(formatArgentineMoney(amount)) }}
+      onBlur={() => { const amount = parseArgentineMoney(value); if (Number.isFinite(amount)) onChange(formatArgentineMoney(amount, { showZeroCents })) }}
       onPaste={event => {
         event.preventDefault()
         const pasted = pastedArgentineMoney(event.clipboardData.getData('text'))
@@ -36,7 +37,8 @@ export default function MoneyInput({ value, onChange, max, style }) {
         update(value.slice(0, start) + inserted + value.slice(end), start + inserted.length)
       }}
       onKeyDown={event => {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+        onKeyDown?.(event)
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
         const element = event.currentTarget
         const start = element.selectionStart ?? 0, end = element.selectionEnd ?? start
         if (start !== end) return

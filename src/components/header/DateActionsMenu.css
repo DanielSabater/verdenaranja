@@ -29,6 +29,9 @@
   font: 29px/1 Georgia,serif;
   cursor: pointer;
 }
+.date-more-item[data-action="buscar"] { background: linear-gradient(145deg, #2562a8, #17437d); }
+.date-more-item[data-action="gasto"] { background: linear-gradient(145deg, #bb5a25, #8c3f16); }
+.date-more-item[data-action="calendario"] { background: linear-gradient(145deg, #8053a6, #5e357d); }
 .date-more-trigger[aria-expanded="true"] { font-size: 14px; }
 .date-more-trigger-away { background: linear-gradient(135deg,#e8793a,#d97706); }
 /* El área transparente conecta todas las islas y mantiene el hover entre ellas. */
@@ -58,8 +61,7 @@
 .date-more-actions[data-open="true"] .date-more-option-island:nth-child(2) { transition-delay: 150ms; }
 .date-more-actions[data-open="true"] .date-more-option-island:nth-child(1) { transition-delay: 300ms; }
 .date-more-actions button:hover { filter: brightness(1.08); }
-.date-more-actions button:focus,
-.date-more-actions button:focus-visible { outline: none; }
+.date-more-actions button:focus-visible { outline: 2px solid #1a2f27; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .date-more-menu-bridge { transition: none; }
   .date-more-option-island { transition: none; transform: none; }

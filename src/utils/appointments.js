@@ -172,6 +172,7 @@ export const apptComisionTotal = (a, globalComisionPct, activeServices = [], dat
 /**
  * Fuente única de verdad para la duración de un turno en bloques (slots) de 30 minutos.
  * Prioridad:
+ * El ajuste al hueco tiene prioridad mientras esté vigente.
  * 1. manualSlots: ajuste manual explícito del usuario (resize, modal o edición).
  * 2. naturalSlots: suma de la duración de los servicios asignados.
  * 3. originalSlots: slots previos si el turno fue truncado por un drag.
@@ -179,6 +180,7 @@ export const apptComisionTotal = (a, globalComisionPct, activeServices = [], dat
  */
 export const getApptSlots = (a) => {
   if (!a) return 1
+  if (a.adjustedSlots > 0) return a.adjustedSlots
   if (a.manualSlots != null && a.manualSlots > 0) {
     return a.manualSlots
   }
@@ -192,6 +194,54 @@ export const getApptSlots = (a) => {
     return a.originalSlots
   }
   return Math.max(1, Math.ceil(apptDur(a) / 30))
+}
+
+/** Calcula cuánto espacio consecutivo puede ocupar un turno en su destino. */
+export function getAppointmentPlacement(appointment, startHour, isUnavailable) {
+  const start = HOURS.indexOf(startHour)
+  if (!appointment || start < 0) return { canDrop: false }
+
+  const requestedSlots = appointment.originalSlots ?? getApptSlots(appointment)
+  let availableSlots = 0
+  while (availableSlots < requestedSlots) {
+    const hour = HOURS[start + availableSlots]
+    if (!hour || isUnavailable(hour)) break
+    availableSlots++
+  }
+
+  const willTruncate = availableSlots < requestedSlots
+  return {
+    canDrop: availableSlots > 0 && (!appointment.isBlocked || !willTruncate),
+    willTruncate,
+    availableSlots,
+    requestedSlots,
+    durationMins: availableSlots * 30,
+  }
+}
+
+export function applyAppointmentPlacement(appointment, placement) {
+  const result = { ...appointment }
+  if (placement.willTruncate) {
+    result.adjustedSlots = placement.availableSlots
+    result.originalSlots = placement.requestedSlots
+    result.isTruncatedInSlot = true
+  } else {
+    delete result.adjustedSlots
+    delete result.originalSlots
+    delete result.isTruncatedInSlot
+  }
+  return result
+}
+
+/** Prepara una copia sin servicios ni duración heredada del turno original. */
+export function appointmentWithoutServices(appointment) {
+  const copy = { ...appointment, services: [] }
+  delete copy.adjustedSlots
+  delete copy.manualSlots
+  delete copy.manualDur
+  delete copy.originalSlots
+  delete copy.isTruncatedInSlot
+  return copy
 }
 
 export const SCHEDULE_DAYS = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sá"]

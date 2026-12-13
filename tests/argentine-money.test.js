@@ -6,6 +6,8 @@ test('escritura progresiva, borrado y centavos sin cambiar el número', () => {
   assert.equal(parseArgentineMoney('30.000,50'),30000.5)
   assert.equal(formatArgentineMoney(30000.5),'30.000,50')
   assert.equal(formatArgentineMoney(0.01),'0,01')
+  assert.equal(formatArgentineMoney(10000, { showZeroCents: false }), '10.000')
+  assert.equal(formatArgentineMoney(10000.5, { showZeroCents: false }), '10.000,50')
   assert.equal(moneyDraft('1,234'),null)
   assert.equal(moneyDraft('-12'),null)
 })

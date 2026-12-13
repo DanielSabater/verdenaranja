@@ -10,9 +10,9 @@ export function parseArgentineMoney(value) {
   if (!value || !/^\d{1,3}(?:\.\d{3})*(?:,\d{0,2})?$/.test(value) && !/^\d+(?:,\d{0,2})?$/.test(value)) return NaN
   return Number(value.replace(/\./g, '').replace(',', '.'))
 }
-export function formatArgentineMoney(value) {
+export function formatArgentineMoney(value, { showZeroCents = true } = {}) {
   if (!Number.isFinite(value)) return ''
-  return value.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })
+  return value.toLocaleString('es-AR', { minimumFractionDigits: showZeroCents || !Number.isInteger(value) ? 2 : 0, maximumFractionDigits: 2, useGrouping: true })
 }
 export function pastedArgentineMoney(value) {
   const text = value.trim().replace(/^\$\s*/, '')
