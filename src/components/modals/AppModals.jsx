@@ -1,3 +1,4 @@
+import cashDrawerSound from "../../assets/caja-registradora.wav"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { C } from "../../constants/colors.js"
 import { CAT_OPTIONS, PAYMENT_METHODS } from "../../constants/data.js"
@@ -28,32 +29,20 @@ function WhatsAppIcon({ size = 15, color = "currentColor", style = {} }) {
   )
 }
 
-// ── Sonido de caja registradora ──────────────────────────────────────────────
-// Probá estas URLs — usá la que funcione en tu navegador:
-const CASH_SOUND_URLS = [
-  "https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3",  // cha-ching
-  "https://www.soundjay.com/misc/sounds/cash-register-1.mp3",
-  "https://freesound.org/data/previews/154/154953_2538033-lq.mp3",
-]
+let payAudio = null
 
-let _cachedAudio = null
 function playPaySound() {
   try {
-    if (!_cachedAudio) {
-      _cachedAudio = new Audio(CASH_SOUND_URLS[0])
-      _cachedAudio.volume = 0.7
+    if (!payAudio) {
+      payAudio = new Audio(cashDrawerSound)
+      payAudio.volume = 0.65
     }
-    _cachedAudio.currentTime = 0
-    _cachedAudio.play().catch(() => {
-      // fallback to next URL if first fails
-      _cachedAudio = new Audio(CASH_SOUND_URLS[1])
-      _cachedAudio.volume = 0.7
-      _cachedAudio.play().catch(() => { })
-    })
-  } catch (e) { }
+    payAudio.currentTime = 0
+    payAudio.play().catch(() => {})
+  } catch {
+    // Un problema de audio no debe interrumpir el cobro.
+  }
 }
-
-
 
 function ChosenServiceRow({ group, onIncrease, onDecrease }) {
   const [isHovered, setIsHovered] = useState(false)
