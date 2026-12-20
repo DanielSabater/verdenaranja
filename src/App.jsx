@@ -1,3 +1,4 @@
+import { resizeDistances } from "./utils/resizeCardBounds.js"
 import { useMobileNavigation } from "./hooks/useMobileBack.js"
 import { useState, useRef, useCallback, useMemo, useEffect } from "react"
 import { C } from "./constants/colors.js"
@@ -1185,11 +1186,15 @@ export default function App() {
     const appt = appointments[key]
     const origHourIdx = HOURS.indexOf(appt.hour)
     const origSlots = spanOf(appt.profId, appt.hour) || getApptSlots(appt)
+    const rows = isMobile ? e.currentTarget.closest("table")?.querySelectorAll("tr[data-hour]") : null
+    const rowHeights = rows ? Array.from(rows, row => row.getBoundingClientRect().height) : undefined
+    const origin = edge === "bottom" ? origHourIdx + origSlots : origHourIdx
+    const { distance, nearest } = resizeDistances(rowHeights ?? HOURS.map(() => CELL_H), origin)
     resizeRef.current = { key, edge, startY: e.clientY, origHourIdx, origSlots, profId: appt.profId, latestHourIdx: origHourIdx, latestSlots: origSlots }
-    setResizePreview({ key, hourIdx: origHourIdx, slots: origSlots, deltaY: 0, edge, origSlots, origHourIdx, profId: appt.profId })
+    setResizePreview({ rowHeights, key, hourIdx: origHourIdx, slots: origSlots, deltaY: 0, edge, origSlots, origHourIdx, profId: appt.profId })
     const onMove = (ev) => {
       const r = resizeRef.current; if (!r) return
-      const delta = Math.round((ev.clientY - r.startY) / CELL_H)
+      const delta = nearest(ev.clientY - r.startY) - origin
 
       // Calculate desired slots
       let hourIdx, slots
@@ -1235,10 +1240,12 @@ export default function App() {
           if (isOccupied(r.profId, HOURS[i], r.key)) { minVisualHourIdx = i + 1; break }
         }
       }
-      const visualDeltaY = r.edge === "bottom"
-        ? Math.max((1 - r.origSlots) * CELL_H, Math.min(ev.clientY - r.startY, (maxVisualSlots - r.origSlots) * CELL_H))
-        : Math.max((minVisualHourIdx - r.origHourIdx) * CELL_H, Math.min(ev.clientY - r.startY, (r.origSlots - 1) * CELL_H))
-      setResizePreview({ key: r.key, hourIdx, slots, deltaY: visualDeltaY, edge: r.edge, origSlots: r.origSlots, origHourIdx: r.origHourIdx, profId: r.profId })
+      const bottom = r.edge === "bottom"
+      const minY = distance(bottom ? r.origHourIdx + 1 : minVisualHourIdx)
+      const maxY = distance(bottom ? r.origHourIdx + maxVisualSlots : r.origHourIdx + r.origSlots - 1)
+      const visualDeltaY = Math.max(minY, Math.min(ev.clientY - r.startY, maxY))
+      const snappedDelta = distance(bottom ? hourIdx + slots : hourIdx)
+      setResizePreview({ rowHeights, snappedDelta, key: r.key, hourIdx, slots, deltaY: visualDeltaY, edge: r.edge, origSlots: r.origSlots, origHourIdx: r.origHourIdx, profId: r.profId })
     }
     const onUp = () => {
       window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp)
@@ -1825,7 +1832,7 @@ export default function App() {
               {(draggingKey || resizePreview) && (
                 <div style={{
                   position: "fixed",
-                  bottom: isMobile ? "calc(140px + env(safe-area-inset-bottom))" : 86,
+                  bottom: isMobile ? "var(--agenda-bottom)" : 86,
                   left: "50%",
                   transform: "translateX(-50%)",
                   background: "rgba(58,125,68,.92)",
@@ -1845,7 +1852,7 @@ export default function App() {
               {!draggingKey && !resizePreview && (truncateToast || clipboardAppt) && (
                 <div className="agenda-notice" role="status" aria-live="polite"
                   style={{ bottom: isMobile
-                    ? (selectedMultiPayKeys?.length > 0 ? 'calc(200px + env(safe-area-inset-bottom))' : 'calc(140px + env(safe-area-inset-bottom))')
+                    ? (selectedMultiPayKeys?.length > 0 ? 'calc(var(--agenda-bottom) + 60px)' : 'var(--agenda-bottom)')
                     : (selectedMultiPayKeys?.length > 0 ? 144 : 86) }}>
                   <span className="agenda-notice-message">{truncateToast || (clipboardAppt.mode === 'cut' ? '✂️ Turno listo para mover' : clipboardAppt.withoutServices ? '📋 Turno copiado sin servicios' : '📋 Turno copiado')}
                     {!truncateToast && <span className="agenda-notice-hint"> · Pegá en una celda vacía</span>}
@@ -1941,7 +1948,6 @@ export default function App() {
         {activeView === "clientes" && <div key="v-cli" className="pv-view pv-bg" style={{ overflowY: "auto", overflowX: "hidden", flex: 1, paddingTop: 72 }}><ClientesView clientes={clientes} setClientes={setClientes} allData={allData} updateClientNameInAppointments={updateClientNameInAppointments} /></div>}
 
 
-        {/* Bottom nav (mobile) */}
 
         {quickGastoModal && (() => {
           const isIngreso = quickGastoForm.tipo === "ingreso"
@@ -2196,7 +2202,7 @@ export default function App() {
         {undoToast && !draggingKey && !resizePreview && (
           <div style={{
             position: "fixed",
-            bottom: isMobile ? "calc(140px + env(safe-area-inset-bottom))" : 86,
+            bottom: isMobile ? "var(--agenda-bottom)" : 86,
             left: "50%",
             transform: "translateX(-50%)",
             background: "linear-gradient(135deg, #1e293b, #0f172a)",
@@ -2260,7 +2266,7 @@ export default function App() {
         {rescheduleToast && (
           <div style={{
             position: "fixed",
-            bottom: isMobile ? "calc(140px + env(safe-area-inset-bottom))" : 86,
+            bottom: isMobile ? "var(--agenda-bottom)" : 86,
             left: "50%",
             transform: "translateX(-50%)",
             background: "linear-gradient(135deg, #15803d, #166534)",
@@ -2326,36 +2332,6 @@ export default function App() {
         )}
 
       </div>{/* end main-content */}
-      <nav className="bottom-nav" style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
-        flexShrink: 0,
-        justifyContent: "space-around", alignItems: "stretch",
-        background: (config?.liquidGlass ?? true) ? "rgba(255, 255, 255, 0.45)" : C.white,
-        backdropFilter: (config?.liquidGlass ?? true) ? "blur(30px) saturate(200%)" : "none",
-        WebkitBackdropFilter: (config?.liquidGlass ?? true) ? "blur(30px) saturate(200%)" : "none",
-        borderTop: (config?.liquidGlass ?? true) ? "none" : `1px solid ${C.border}`,
-        height: 62, boxShadow: (config?.liquidGlass ?? true) ? "0 -4px 30px rgba(0, 0, 0, 0.03)" : `0 -4px 20px ${C.shadow}`,
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}>
-        {[
-          { id: "turnos", icon: "📅", label: "Turnos" },
-          { id: "contabilidad", icon: "📊", label: "Contab." },
-          { id: "clientes", icon: "👥", label: "Clientes" },
-          { id: "config", icon: "⚙️", label: "Config" },
-        ].map(v => (
-          <button key={v.id} onClick={() => { setActiveView(v.id); setCalendarOpen(false) }} style={{
-            flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-            gap: 2, border: "none", background: "transparent", cursor: "pointer", padding: "6px 4px",
-            color: activeView === v.id ? C.green : C.textSoft, position: "relative",
-          }}>
-            {activeView === v.id && (
-              <div style={{ position: "absolute", top: 0, left: "20%", right: "20%", height: 3, borderRadius: "0 0 3px 3px", background: C.green }} />
-            )}
-            <div style={{ fontSize: 20 }}>{v.icon}</div>
-            <div style={{ fontSize: 9, letterSpacing: "1px", textTransform: "uppercase", fontFamily: "Georgia,serif", fontWeight: activeView === v.id ? "bold" : "normal" }}>{v.label}</div>
-          </button>
-        ))}
-      </nav>
     </div>
   )
 }

@@ -4,8 +4,9 @@ import { C } from "../../constants/colors.js"
 import { PAYMENT_METHODS } from "../../constants/data.js"
 import { fmt, apptTotal, apptPaidTotal, apptComisionTotal } from "../../utils/appointments.js"
 import { AnimatedNumber } from "../ui/index.jsx"
-import { MESES_ES, todayKey, fmtDate, fmtShort, nextWorkDay, showSeasonalDecorations } from "../../utils/dates.js"
+import { MESES_ES, todayKey, fmtDate, fmtShort, showSeasonalDecorations } from "../../utils/dates.js"
 import { formatWaNumber, openWhatsAppLink, cleanClientName } from "../../utils/whatsapp.js"
+import { useMobileBackLayer } from "../../hooks/useMobileBack.js"
 import { useIsMobile } from "../../hooks/useIsMobile.js"
 import { DailySummaryModal } from "../modals/DailySummaryModal.jsx"
 import { CalendarModal } from "../modals/CalendarModal.jsx"
@@ -27,7 +28,6 @@ export const AppHeader = memo(function AppHeader({
   professionals, activeRama, setActiveRama, ramas, privacyMode, gastos,
   notebookOpen, onOpenNotebook, todoTasks, onOpenSearchTurnos, onNavigateToTurno, onDeleteAppointment, clientes
 }) {
-  const isMobileNav = typeof window !== "undefined" && window.innerWidth <= 1100
   const tKey = todayKey()
   const showHolidayGarland = showSeasonalDecorations(config.seasonalDecorations, tKey)
   const isLiquid = config?.liquidGlass ?? true
@@ -214,15 +214,25 @@ export const AppHeader = memo(function AppHeader({
     }, isAlreadyToday ? 50 : 250)
   }
   const dateStripRef = useRef(null)
+  const isMobile = useIsMobile(1100)
 
   useEffect(() => {
-    if (activeView === "turnos" && dateStripRef.current) {
-      const activeBtn = dateStripRef.current.querySelector('[data-active="true"]')
-      if (activeBtn) {
-        activeBtn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })
-      }
-    }
-  }, [currentDate, activeView])
+    const strip = dateStripRef.current
+    if (activeView !== "turnos" || !strip) return
+    const activeBtn = strip.querySelector('[data-active="true"]')
+    if (!activeBtn) return
+    const center = behavior => activeBtn.scrollIntoView({ behavior, block: "nearest", inline: "center" })
+    center(isMobile && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth")
+    if (!isMobile) return
+    let width = strip.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (strip.clientWidth === width) return
+      width = strip.clientWidth
+      center("instant")
+    })
+    observer.observe(strip)
+    return () => observer.disconnect()
+  }, [currentDate, activeView, isMobile])
 
   // Get appointments for current date by payment method
   const getApptsByMethod = (methodId) => {
@@ -282,11 +292,27 @@ export const AppHeader = memo(function AppHeader({
     }
   }, [])
 
-  const isMobile = useIsMobile(1100)
   const isToday = currentDate === tKey
   const headerAccentColor = isToday ? C.green : (C.orange || "#e8793a")
 
   const [isFanOpen, setIsFanOpen] = useState(false)
+  const drawer = useRef(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => {
+    drawer.current?.close()
+    setMenuOpen(false)
+  }
+  useMobileBackLayer(menuOpen, closeMenu)
+  useEffect(() => {
+    if (!isMobile) setMenuOpen(false)
+  }, [isMobile])
+  const logoAction = isMobile ? "Abrir menú de navegación" : "Recargar aplicación"
+  const handleLogo = () => {
+    if (!isMobile) return window.location.reload()
+    setIsFanOpen(false)
+    drawer.current.showModal()
+    setMenuOpen(true)
+  }
   const fanTriggerRef = useRef(null)
   useEffect(() => {
     if (!isFanOpen) return
@@ -310,7 +336,6 @@ export const AppHeader = memo(function AppHeader({
     {
       id: "notas",
       label: "Anotador",
-      angle: 162,
       content: "📝",
       badge: hasUncheckedTasks,
       bg: isLiquid ? "rgba(255, 245, 230, 0.95)" : C.orangePale,
@@ -319,7 +344,6 @@ export const AppHeader = memo(function AppHeader({
     {
       id: "buscar",
       label: "Buscar turnos",
-      angle: 126,
       content: "🔍",
       bg: isLiquid ? "rgba(235, 250, 240, 0.95)" : C.greenPale,
       action: () => onOpenSearchTurnos()
@@ -327,7 +351,6 @@ export const AppHeader = memo(function AppHeader({
     {
       id: "hoy",
       label: "Ir a Hoy",
-      angle: 90,
       content: "HOY",
       fontSize: 10,
       fontWeight: "bold",
@@ -346,7 +369,6 @@ export const AppHeader = memo(function AppHeader({
     {
       id: "gasto",
       label: "Gasto rápido",
-      angle: 54,
       content: "💸",
       bg: isLiquid ? "rgba(255, 255, 250, 0.95)" : C.cream,
       action: () => onQuickGasto()
@@ -354,24 +376,61 @@ export const AppHeader = memo(function AppHeader({
     {
       id: "calendario",
       label: "Calendario",
-      angle: 18,
       content: "📅",
       bg: calendarOpen
         ? `linear-gradient(135deg, ${C.green}, ${C.greenLight})`
         : (isLiquid ? "rgba(255, 255, 250, 0.95)" : C.cream),
       color: calendarOpen ? "#ffffff" : undefined,
-      action: () => setCalendarOpen(v => !v)
+      action: () => { setCalViewDate(currentDate.slice(0, 7)); setCalendarOpen(true) }
     }
   ], [hasUncheckedTasks, isLiquid, currentDate, tKey, calendarOpen, onOpenNotebook, onOpenSearchTurnos, handleHoyClick, onQuickGasto, setCalendarOpen])
 
+  const navigationButtons = VIEWS.map(v => (
+    <button key={v.id} type="button" aria-current={activeView === v.id ? "page" : undefined}
+      onClick={() => {
+        if (isMobile) closeMenu()
+        setActiveView(v.id)
+      }}
+      style={isMobile ? undefined : { padding: "8px 20px", borderRadius: 20, cursor: "pointer", border: `2px solid ${activeView === v.id ? C.green : C.border}`, backgroundColor: activeView === v.id ? C.green : C.white, backgroundImage: "linear-gradient(135deg, transparent, rgba(255,255,255,.18))", color: activeView === v.id ? "#fff" : C.textSoft, fontSize: 10, letterSpacing: "1px", textTransform: "uppercase", fontFamily: "Georgia,serif", transition: "background-color .18s ease, color .18s ease, border-color .18s ease" }}>
+      {isMobile && <span aria-hidden="true">{v.icon}</span>}
+      {isMobile && v.id === "config" ? "Configuración" : v.label}
+    </button>
+  ))
+
+  const glassStyle = {
+    background: isLiquid ? "rgba(255, 255, 255, 0.45)" : C.white,
+    backdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
+    WebkitBackdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
+  }
+
   return (
     <>
+      {isMobile && (
+        <dialog id="mobile-navigation" ref={drawer} className="navigation-drawer" style={glassStyle}
+          aria-label="Menú de navegación" onClose={() => setMenuOpen(false)}
+          onClick={event => {
+            if (event.target === event.currentTarget && event.clientX >= event.currentTarget.getBoundingClientRect().right) closeMenu()
+          }}
+          onKeyDown={event => {
+            event.stopPropagation()
+            if (event.key === "Escape") {
+              event.preventDefault()
+              closeMenu()
+            }
+          }}>
+          <div className="drawer-heading">
+            <span>Menú</span>
+            <button type="button" aria-label="Cerrar menú" onClick={closeMenu}>×</button>
+          </div>
+          <nav aria-label="Secciones">
+            {navigationButtons}
+          </nav>
+        </dialog>
+      )}
       <header
         className={`app-header-main${activeView === "turnos" ? " header-turnos-active" : ""}${showHolidayGarland ? " header-holiday-garland" : ""}`}
         style={{
-          background: isLiquid ? "rgba(255, 255, 255, 0.45)" : C.white,
-          backdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
-          WebkitBackdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
+          ...glassStyle,
           borderTop: "none",
           borderBottom: isLiquid ? "none" : `1px solid ${C.border}`,
           padding: "0 14px",
@@ -396,7 +455,9 @@ export const AppHeader = memo(function AppHeader({
         <div className="header-left-container">
           {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
-            <button type="button" onClick={() => window.location.reload()} aria-label="Recargar aplicación" title="Recargar aplicación" style={{ padding: 0, cursor: "pointer", width: 40, height: 40, borderRadius: "50%", background: "#fff", border: `1px solid ${C.greenMint}`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0, boxShadow: `0 2px 8px ${C.shadow}` }}>
+            <button type="button" className={isMobile ? "brand-logo" : undefined} onClick={handleLogo} aria-label={logoAction} title={logoAction}
+              aria-haspopup={isMobile ? "dialog" : undefined} aria-expanded={isMobile ? menuOpen : undefined}
+              aria-controls={isMobile ? "mobile-navigation" : undefined} style={{ padding: 0, cursor: "pointer", width: 40, height: 40, borderRadius: "50%", background: "#fff", border: `1px solid ${C.greenMint}`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0, boxShadow: `0 2px 8px ${C.shadow}` }}>
               <img src="/logo.png" alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             </button>
             <div className="header-brand-text">
@@ -616,9 +677,7 @@ export const AppHeader = memo(function AppHeader({
         {/* Center Container (Desktop Navigation centered) */}
         <div className="desktop-nav-container">
           <div className="desktop-nav" style={{ gap: 4 }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setActiveView(v.id)} style={{ padding: "8px 20px", borderRadius: 20, cursor: "pointer", border: `2px solid ${activeView === v.id ? C.green : C.border}`, backgroundColor: activeView === v.id ? C.green : C.white, backgroundImage: "linear-gradient(135deg, transparent, rgba(255,255,255,.18))", color: activeView === v.id ? "#fff" : C.textSoft, fontSize: 10, letterSpacing: "1px", textTransform: "uppercase", fontFamily: "Georgia,serif", transition: "background-color .18s ease, color .18s ease, border-color .18s ease" }}>{v.label}</button>
-            ))}
+            {!isMobile && navigationButtons}
           </div>
         </div>
 
@@ -1011,8 +1070,7 @@ export const AppHeader = memo(function AppHeader({
 
       {/* Bottom date strip & controls */}
       {activeView === "turnos" && currentDate && (() => {
-        if (isMobile) {
-          return (
+        const mobileControls = isMobile && (
             <>
               {/* Backdrop para cerrar el abanico al tocar fuera */}
               {isFanOpen && (
@@ -1029,71 +1087,13 @@ export const AppHeader = memo(function AppHeader({
                 />
               )}
 
-              {/* Contenedor móvil: Flecha izquierda, Botón central con abanico, Flecha derecha */}
-              <div
-                className="mobile-bottom-controls"
-                style={{
-                  position: "fixed",
-                  bottom: "calc(74px + env(safe-area-inset-bottom))",
-                  left: 16,
-                  right: 16,
-                  zIndex: 120,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  pointerEvents: "none"
-                }}
-              >
-                {/* Esquina Izquierda: Día anterior */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    playClickSound()
-                    setCurrentDate(d => nextWorkDay(d, -1))
-                  }}
-                  title="Día hábil anterior"
-                  style={{
-                    pointerEvents: "auto",
-                    width: 46,
-                    height: 46,
-                    borderRadius: "50%",
-                    border: isLiquid ? "1px solid rgba(255, 255, 255, 0.6)" : `1.5px solid ${C.border}`,
-                    background: isLiquid ? "rgba(255, 255, 255, 0.75)" : C.white,
-                    backdropFilter: isLiquid ? "blur(25px) saturate(200%)" : "none",
-                    WebkitBackdropFilter: isLiquid ? "blur(25px) saturate(200%)" : "none",
-                    boxShadow: isLiquid ? "0 8px 24px rgba(31, 38, 135, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.4)" : `0 4px 16px ${C.shadow}`,
-                    color: C.green,
-                    fontSize: 22,
-                    fontWeight: "bold",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    transition: "transform .15s ease, background .2s ease",
-                    outline: "none"
-                  }}
-                  onTouchStart={(e) => { e.currentTarget.style.transform = "scale(0.92)" }}
-                  onTouchEnd={(e) => { e.currentTarget.style.transform = "scale(1)" }}
-                >
-                  <span style={{ marginTop: -2, marginRight: 1 }}>‹</span>
-                </button>
-
-                {/* Centro: Botón Principal + Abanico Desplegable */}
-                <div
-                  style={{
-                    position: "relative",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    pointerEvents: "none"
-                  }}
-                >
+              <div className="mobile-bottom-controls">
                   {/* Botones del Abanico */}
                   {fanItems.map((item, idx) => {
-                    const rad = (item.angle * Math.PI) / 180
-                    const tx = Math.round(84 * Math.cos(rad))
-                    const ty = Math.round(-84 * Math.sin(rad))
+                    // Distribuir las acciones hacia arriba y hacia la izquierda.
+                    const rad = Math.PI - idx * Math.PI / (2 * (fanItems.length - 1))
+                    const tx = Math.round(136 * Math.cos(rad))
+                    const ty = Math.round(-136 * Math.sin(rad))
 
                     return (
                       <button
@@ -1108,6 +1108,7 @@ export const AppHeader = memo(function AppHeader({
                           item.action()
                         }}
                         title={item.label}
+                        aria-label={item.label}
                         style={{
                           position: "absolute",
                           width: 44,
@@ -1227,46 +1228,9 @@ export const AppHeader = memo(function AppHeader({
                       />
                     )}
                   </button>
-                </div>
-
-                {/* Esquina Derecha: Día siguiente */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    playClickSound()
-                    setCurrentDate(d => nextWorkDay(d, 1))
-                  }}
-                  title="Día hábil siguiente"
-                  style={{
-                    pointerEvents: "auto",
-                    width: 46,
-                    height: 46,
-                    borderRadius: "50%",
-                    border: isLiquid ? "1px solid rgba(255, 255, 255, 0.6)" : `1.5px solid ${C.border}`,
-                    background: isLiquid ? "rgba(255, 255, 255, 0.75)" : C.white,
-                    backdropFilter: isLiquid ? "blur(25px) saturate(200%)" : "none",
-                    WebkitBackdropFilter: isLiquid ? "blur(25px) saturate(200%)" : "none",
-                    boxShadow: isLiquid ? "0 8px 24px rgba(31, 38, 135, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.4)" : `0 4px 16px ${C.shadow}`,
-                    color: C.green,
-                    fontSize: 22,
-                    fontWeight: "bold",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    transition: "transform .15s ease, background .2s ease",
-                    outline: "none"
-                  }}
-                  onTouchStart={(e) => { e.currentTarget.style.transform = "scale(0.92)" }}
-                  onTouchEnd={(e) => { e.currentTarget.style.transform = "scale(1)" }}
-                >
-                  <span style={{ marginTop: -2, marginLeft: 1 }}>›</span>
-                </button>
               </div>
             </>
-          )
-        }
+        )
 
         const [y, m] = currentDate.split("-").map(Number)
         const [ty, tm] = tKey.split("-").map(Number)
@@ -1275,7 +1239,9 @@ export const AppHeader = memo(function AppHeader({
         const daysInMonth = new Date(y, m, 0).getDate()
 
         return (
-          <div className="date-strip" 
+          <>
+          {mobileControls}
+          <div className="date-strip"
             onDragOver={(e) => { e.preventDefault() }}
             style={{
             position: "fixed", bottom: 8, left: 16, right: 16,
@@ -1288,9 +1254,7 @@ export const AppHeader = memo(function AppHeader({
             <div className="date-carousel-island" 
               onDragOver={(e) => { e.preventDefault() }}
               style={{
-              background: isLiquid ? "rgba(255, 255, 255, 0.45)" : C.white,
-              backdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
-              WebkitBackdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none",
+              ...glassStyle,
               borderRadius: 24,
               boxShadow: isLiquid ? "0 8px 32px rgba(31, 38, 135, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.3)" : `0 4px 20px ${C.shadow}`,
               border: isLiquid ? "1px solid rgba(255, 255, 255, 0.55)" : `1.5px solid ${C.border}`,
@@ -1299,7 +1263,7 @@ export const AppHeader = memo(function AppHeader({
               pointerEvents: "auto",
             }}>
               <div className="date-carousel-fade-track">
-              <button className="date-carousel-fade-arrow date-carousel-fade-prev" onClick={(e) => {
+              <button type="button" aria-label="Mes anterior" className="date-carousel-fade-arrow date-carousel-fade-prev" onClick={(e) => {
                 e.stopPropagation()
                 const prev = new Date(y, m - 2, 1)
                 const lastDay = new Date(prev.getFullYear(), prev.getMonth() + 1, 0).getDate()
@@ -1340,8 +1304,8 @@ export const AppHeader = memo(function AppHeader({
                   }
 
                   return (
-                    <button key={dk} data-active={isCur} disabled={isSun} onClick={() => !isSun && setCurrentDate(dk)} style={{
-                      minWidth: 36, height: 46, borderRadius: 10, flexShrink: 0,
+                    <button key={dk} type="button" aria-label={isMobile ? `${day} de ${monthName} de ${y}${isClosed ? ", cerrado" : ""}` : undefined} aria-current={isCur ? "date" : undefined} data-active={isCur} disabled={isSun} onClick={() => !isSun && setCurrentDate(dk)} style={{
+                      minWidth: isMobile ? 32 : 36, height: 46, borderRadius: 10, flexShrink: 0,
                       border: `2px solid ${isCur ? C.gold : (isT ? C.greenMint : "transparent")}`,
                       background: isCur ? `linear-gradient(135deg,${C.gold},${C.goldLight})` : (useDynamic ? dynamicBg : (isT ? C.greenPale : (totalCount > 0 ? "#f5faf5" : "transparent"))),
                       color: isCur ? "#fff" : textColor,
@@ -1361,7 +1325,7 @@ export const AppHeader = memo(function AppHeader({
                 <div style={{ flex: 1, minWidth: 0 }} />
               </div>
 
-              <button className="date-carousel-fade-arrow date-carousel-fade-next" onClick={(e) => {
+              <button type="button" aria-label="Mes siguiente" className="date-carousel-fade-arrow date-carousel-fade-next" onClick={(e) => {
                 e.stopPropagation()
                 const next = new Date(y, m, 1)
                 const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
@@ -1375,11 +1339,12 @@ export const AppHeader = memo(function AppHeader({
               <button type="button" aria-label="Abrir calendario" aria-haspopup="dialog" aria-expanded={calendarOpen}
                 onClick={() => { setCalViewDate(currentDate.slice(0, 7)); setCalendarOpen(true) }}
                 style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", marginLeft: 8, marginRight: 4, width: 95, flexShrink: 0, border: "none", padding: 0, background: "transparent", cursor: "pointer", fontFamily: "Georgia,serif" }}>
-                <div style={{ fontSize: 11, color: isDiffMonth ? "#e63946" : C.green, fontWeight: "bold", textTransform: "uppercase", letterSpacing: ".8px" }}>{monthName}</div>
+                <div style={{ fontSize: 11, color: isDiffMonth ? "#e63946" : C.green, fontWeight: "bold", textTransform: "uppercase", letterSpacing: ".8px" }}>{isMobile ? monthName.slice(0, 3).toUpperCase() : monthName}</div>
                 <div style={{ fontSize: 9, color: C.textSoft, opacity: .8, marginTop: -1 }}>{y}</div>
               </button>
             </div>
 
+            {!isMobile && <>
             {/* Island 3: Notepad (Bottom Left) */}
             {createPortal(<div className="date-notebook-island" style={{
               position: "fixed", bottom: 8, left: 16, zIndex: 98,
@@ -1450,7 +1415,9 @@ export const AppHeader = memo(function AppHeader({
                 setCalViewDate(currentDate.slice(0, 7)); setCalendarOpen(true)
               } },
             ]} />, document.body)}
+            </>}
           </div>
+          </>
         )
       })()}
 

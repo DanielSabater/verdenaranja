@@ -1008,7 +1008,7 @@ export default function ContabilidadView({
   const TABS = [{ id:"resumen", label:"📊 Resumen" }, { id:"diario", label:"📅 Detalle Diario" }, { id:"gastos", label:"💸 Gastos" }, { id:"sueldos", label:"👩 Sueldos" }, { id:"stock", label:"📦 Stock" }]
 
   return (
-    <div style={{ width:"100%", maxWidth:1440, margin:"0 auto", padding: isDesktop ? "20px 24px 160px" : "14px 12px 140px", boxSizing:"border-box", overflowX: "hidden" }}>
+    <div style={{ width:"100%", maxWidth:1440, margin:"0 auto", padding: isDesktop ? "20px 24px 160px" : "14px 12px calc(24px + env(safe-area-inset-bottom))", boxSizing:"border-box", overflowX: "hidden" }}>
       <style dangerouslySetInnerHTML={{ __html: `
         .accounting-toolbar {
           display: grid;
@@ -1068,11 +1068,6 @@ export default function ContabilidadView({
           backdrop-filter: var(--modal-overlay-blur, blur(5px));
           -webkit-backdrop-filter: var(--modal-overlay-blur, blur(5px));
           animation: fadeIn .18s ease;
-        }
-        @media (max-width: 768px) {
-          .zoom-modal-overlay {
-            bottom: 62px;
-          }
         }
         .no-scrollbar::-webkit-scrollbar {
           display: none !important;

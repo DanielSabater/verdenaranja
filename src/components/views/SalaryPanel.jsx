@@ -59,7 +59,6 @@ function ReceiptPreview({ message, onClose, onOpen }) {
 export default function SalaryPanel({ professionals, sueldos, setSueldos, period, statsFor, breakdownFor, waOpenMode = "app" }) {
   const [selected, select] = useState(null)
   const [bannerBottom, setBannerBottom] = useState(56)
-  const [navigationBottom, setNavigationBottom] = useState(0)
   const [amount, setAmount] = useState('')
   const [fullBalanceContext, setFullBalanceContext] = useState(null)
   const [date, setDate] = useState(todayKey())
@@ -89,15 +88,12 @@ export default function SalaryPanel({ professionals, sueldos, setSueldos, period
     if (!selected) return
     const banner = document.querySelector('.app-header-main')
     if (!banner) return
-    const navigation = document.querySelector('.bottom-nav')
     const measure = () => {
       setBannerBottom(banner.getBoundingClientRect().bottom)
-      setNavigationBottom(navigation?.getClientRects().length ? window.innerHeight - navigation.getBoundingClientRect().top : 0)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(banner)
-    if (navigation) observer.observe(navigation)
     window.addEventListener('resize', measure)
     return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
   }, [selected])
@@ -191,7 +187,7 @@ export default function SalaryPanel({ professionals, sueldos, setSueldos, period
           setAmount(''); setFullBalanceContext(null); setNote(''); setNotice('Pago registrado en la cuenta.'); setError('')
         } catch (err) { setError(err.message) }
       }
-      return <div role="dialog" aria-modal="false" aria-label={`Cuenta de ${selected.name}`} style={{ position: 'fixed', top: bannerBottom, bottom: navigationBottom, left: 0, right: 0, zIndex: 2000, background: C.cream, '--salary-banner-bottom': `${bannerBottom}px`, '--salary-navigation-bottom': `${navigationBottom}px`, overflowY: 'auto', fontFamily: 'Georgia,serif', color: C.text }}><style>{`
+      return <div role="dialog" aria-modal="false" aria-label={`Cuenta de ${selected.name}`} style={{ position: 'fixed', top: bannerBottom, bottom: 0, paddingBottom: "var(--salary-safe-bottom, 0px)", left: 0, right: 0, zIndex: 2000, background: C.cream, '--salary-banner-bottom': `${bannerBottom}px`, overflowY: 'auto', fontFamily: 'Georgia,serif', color: C.text }}><style>{`
         .salary-sheet-content { max-width: 1200px; margin: 0 auto; padding: 10px clamp(16px, 3vw, 40px) 32px; }
         .salary-first-screen { box-sizing: border-box; }
         .salary-sheet-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: clamp(16px, 2vw, 24px); }

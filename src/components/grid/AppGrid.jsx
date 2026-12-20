@@ -180,8 +180,7 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
   const serviceWindowRef = useRef(null)
   const serviceListRef = useRef(null)
   const [serviceOverflow, setServiceOverflow] = useState(0)
-  const [servicesPlaying, setServicesPlaying] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = serviceWindowRef.current
     const list = serviceListRef.current
     const card = viewport?.closest('.appt-card')
@@ -195,10 +194,19 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
         const scale = card.getBoundingClientRect().width / card.offsetWidth
         footer.style.maxWidth = `${Math.max(0, availableWidth / scale)}px`
       }
+      if (isMobile) {
+        // La tabla reparte únicamente el alto que falte entre las filas del turno.
+        const style = getComputedStyle(card)
+        const required = viewport.offsetTop + list.offsetHeight + parseFloat(style.paddingBottom)
+          + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+        const minimum = isResizing ? "" : Math.ceil(required) + "px"
+        if (card.style.minHeight !== minimum) card.style.minHeight = minimum
+        return
+      }
       const bottom = Math.min(copy.getBoundingClientRect().bottom, footer ? footer.getBoundingClientRect().top : Infinity)
-      const available = Math.max(0, bottom - viewport.getBoundingClientRect().top)
-      viewport.style.maxHeight = `${available}px`
-      setServiceOverflow(Math.max(0, list.scrollHeight - available))
+      const height = Math.max(0, bottom - viewport.getBoundingClientRect().top)
+      viewport.style.maxHeight = `${height}px`
+      setServiceOverflow(Math.max(0, list.scrollHeight - height))
     }
     const observer = new ResizeObserver(measure)
     observer.observe(copy)
@@ -209,8 +217,12 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
     const noteElement = card.querySelector(".appointment-card-note")
     if (noteElement) observer.observe(noteElement)
     measure()
-    return () => observer.disconnect()
-  }, [serviceLabel, name, phone, badgeWidth, appt.tip, appt.paid, appt.notes])
+    return () => {
+      observer.disconnect()
+      card.style.minHeight = ""
+      viewport.style.maxHeight = ""
+    }
+  }, [isMobile, isResizing, compact, serviceLabel, name, phone, badgeWidth, appt.tip, appt.paid, appt.notes])
   return <>
     <AppointmentColorFade paid={appt.paid} arrived={appt.arrived} />
     <div className="appointment-card-name-price" style={{ paddingTop: badgeWidth > 12 ? 18 : 0 }}>
@@ -230,27 +242,11 @@ function AppointmentCardDetails({ appt, clientes, compact, isMobile, isResizing,
       </div>
     </div>
     {appt.notes?.trim() && <div className="appointment-card-note" title={appt.notes}><mark className="appointment-note-label">📝 {appt.notes}</mark></div>}
-    <div ref={serviceWindowRef} className="appointment-card-service-price appointment-card-service-window" title=""
-      data-overflow={serviceOverflow > 1}
-      data-touch-playing={isMobile && servicesPlaying && serviceOverflow > 1}
-      role={isMobile && serviceOverflow > 1 ? 'button' : undefined}
-      tabIndex={isMobile && serviceOverflow > 1 ? 0 : undefined}
-      aria-label={isMobile && serviceOverflow > 1 ? `${servicesPlaying ? 'Detener' : 'Mostrar'} servicios: ${serviceLabel}` : undefined}
-      aria-pressed={isMobile && serviceOverflow > 1 ? servicesPlaying : undefined}
-      onClick={event => {
-        if (!isMobile || serviceOverflow <= 1) return
-        event.stopPropagation()
-        setServicesPlaying(value => !value)
-      }}
-      onKeyDown={event => {
-        if (!isMobile || serviceOverflow <= 1 || !['Enter', ' '].includes(event.key)) return
-        event.preventDefault()
-        event.stopPropagation()
-        setServicesPlaying(value => !value)
-      }}
+    <div ref={serviceWindowRef} className="appointment-card-service-price appointment-card-service-window"
+      data-overflow={!isMobile && serviceOverflow > 1}
       style={{ '--service-travel': `-${serviceOverflow}px`, '--service-travel-time': `${Math.max(4, serviceOverflow / 12 + 2)}s` }}>
       <div ref={serviceListRef} className="appointment-card-services" style={{ color: appt.paid ? C.green : C.orange }}>
-        {compact ? serviceLabel : (appt.services || []).map((service, index) =>
+        {compact && !isMobile ? serviceLabel : (appt.services || []).map((service, index) =>
           <div key={index}>{service.icon} {service.name}</div>)}
       </div>
     </div>
@@ -1340,7 +1336,7 @@ export function AppGrid({
       onDragOver={e => handleDividerDrag(e, false)}
       onDrop={e => handleDividerDrag(e, true)}
       onMouseLeave={() => { hoveredCellRef.current = null }}
-      style={{ cursor: "pointer", touchAction: isMobile ? "pan-x pan-y" : "auto", overflow: "auto", padding: isMobile ? "0 8px 120px 0" : "0 8px 78px", WebkitOverflowScrolling: "touch", maxHeight: "100%", scrollSnapType: isMobile ? "x mandatory" : "none", scrollPaddingLeft: 60, scrollPaddingBottom: isMobile ? 120 : 78 }}
+      style={{ cursor: "pointer", touchAction: isMobile ? "pan-x pan-y" : "auto", overflow: "auto", padding: isMobile ? "0 8px var(--agenda-bottom) 0" : "0 8px 78px", WebkitOverflowScrolling: "touch", maxHeight: "100%", scrollSnapType: isMobile ? "x mandatory" : "none", scrollPaddingLeft: 60, scrollPaddingBottom: isMobile ? "var(--agenda-bottom)" : 78 }}
     >
       {availabilityCopyStatus && (
         <div role="status" style={{ position: 'fixed', top: 130, left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
@@ -1381,7 +1377,7 @@ export function AppGrid({
           width: "100%",
           minWidth: (isMobile && isLandscape)
             ? `calc(52px + ${orderedProfessionals.length * 160}px)`
-            : (isMobile ? `calc(52px + ${orderedProfessionals.length} * max(40px, calc((100vw - 70px) / ${colsToShowMobile})))` : `calc(52px + ${orderedProfessionals.length * 140}px)`)
+            : (isMobile ? `calc(52px + ${orderedProfessionals.length} * max(106px, calc((100vw - 70px) / ${colsToShowMobile})))` : `calc(52px + ${orderedProfessionals.length * 140}px)`)
         }}>
            <thead ref={theadRef} onDragOver={e => e.preventDefault()} style={{ position: "sticky", top: (isMobile && isLandscape) ? 0 : 56, zIndex: 100 }}>
              <tr style={{ background: isLiquid ? "rgba(255, 255, 255, 0.45)" : C.white, backdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none", WebkitBackdropFilter: isLiquid ? "blur(30px) saturate(200%)" : "none", borderBottom: isLiquid ? `2px solid rgba(255,255,255,0.4)` : `2px solid ${C.border}` }}>
@@ -1403,7 +1399,7 @@ export function AppGrid({
                         width: `${100 / orderedProfessionals.length}%`,
                         minWidth: (isMobile && isLandscape)
                           ? 160
-                          : (isMobile ? `max(40px, calc((100vw - 70px) / ${colsToShowMobile}))` : 140),
+                          : (isMobile ? `max(106px, calc((100vw - 70px) / ${colsToShowMobile}))` : 140),
                         transition: "all .2s",
                         opacity: dragCol === p.id ? 0.4 : 1,
                         borderLeft: dragOver === p.id ? `3px solid ${C.green}` : "none",
@@ -1492,7 +1488,7 @@ export function AppGrid({
           {HOURS.map((hour, hIdx) => {
             const isHighlighted = highlightedHour === hour
             return (
-              <tr key={hour} data-hour={hour} className={isHighlighted ? "row-highlight-flash" : ""} style={{ background: isRoundedGrid ? C.white : usesClassicGrid ? (hIdx % 2 === 0 ? C.white : C.cream) : "transparent", height: 100 }}>
+              <tr key={hour} data-hour={hour} className={isHighlighted ? "row-highlight-flash" : ""} style={{ background: isRoundedGrid ? C.white : usesClassicGrid ? (hIdx % 2 === 0 ? C.white : C.cream) : "transparent", height: resizePreview?.rowHeights?.[hIdx] ?? 100 }}>
               {/* Hour Cell */}
               {(() => {
                 const isActive = activeHour === hour
@@ -1771,7 +1767,8 @@ export function AppGrid({
                                         : overdueStyle
                                           ? overdueStyle.border
                                           : `1.5px solid ${appt.paid ? C.greenLight : C.orangeLight}`),
-                            padding: appt.isNote || appt.isBlocked ? "6px 7px 6px" : isMobile ? "5px 5px 45px" : "5px 5px 29px",
+                            container: isMobile && !appt.isNote && !appt.isBlocked ? "turno / inline-size" : undefined,
+                            padding: appt.isNote || appt.isBlocked ? "6px 7px 6px" : isMobile ? (liveSlots <= 1 ? "2px 5px 38px" : "5px 5px 38px") : "5px 5px 29px",
                             display: "flex", flexDirection: "column",
                             boxShadow: isDragging
                               ? `0 10px 30px rgba(58,125,68,.30)`
@@ -2273,7 +2270,7 @@ export function AppGrid({
                   top: (isMobile && isLandscape) ? "10px" : "68px",
                   bottom: (isMobile && isLandscape)
                     ? "10px"
-                    : (isMobile ? "calc(166px + env(safe-area-inset-bottom))" : "80px"),
+                    : (isMobile ? "calc(var(--agenda-bottom) + 26px)" : "80px"),
                   left: "50%",
                   transform: "translateX(-50%)",
                   width: (isMobile && isLandscape)
@@ -3197,7 +3194,7 @@ export function AppGrid({
           <div
             style={{
               position: "fixed",
-              bottom: isMobile ? "calc(140px + env(safe-area-inset-bottom))" : 86,
+              bottom: isMobile ? "var(--agenda-bottom)" : 86,
               left: "50%",
               transform: "translateX(-50%)",
               background: "linear-gradient(135deg, #15803d, #166534)",

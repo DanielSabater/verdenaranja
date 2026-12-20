@@ -260,7 +260,7 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
   }
 
   return (
-    <div style={{ maxWidth: 860, margin:"0 auto", padding:"16px 12px 100px" }}>
+    <div className="config-container" style={{ maxWidth: 860, margin:"0 auto", padding:"16px 12px 100px" }}>
 
 
       {/* Section tabs */}
