@@ -2240,3 +2240,85 @@ dialog.navigation-drawer {
 
 .appointment-context-block-day { margin-top: 4px; color: #a62f2f; }
 .appointment-context-block-day:is(:hover, :focus-visible) { background: #faeae7; }
+
+/* Alta móvil: el catálogo se consulta sin desplazar la ficha del turno. */
+.mobile-new .modal-view-transition > .no-scrollbar { gap: 10px !important; }
+.mobile-new .appointment-summary {
+  padding: 0 !important;
+  background: transparent;
+  gap: 10px !important;
+  flex: 1 0 auto !important;
+}
+.mobile-new .appointment-summary > :first-child { flex: none; }
+.mobile-new .appointment-summary > :first-child > :first-child > span:last-child { display: none; }
+.mobile-new .appointment-add, .service-picker button {
+  font: bold 14px Georgia, serif;
+  color: #34643d;
+  border: 1px solid #a8c6a9;
+  background: #edf6e9;
+  padding: 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.mobile-new .appointment-add { min-height: 44px; }
+.mobile-new .appointment-totals { padding: 12px !important; gap: 7px !important; }
+.mobile-new .appointment-totals > div:nth-child(3) { padding-top: 7px !important; }
+.mobile-new .chosen-service-row, .mobile-new .chosen-service-capsule {
+  height: auto !important;
+  max-height: none !important;
+  min-height: 40px !important;
+}
+.mobile-new .chosen-service-capsule { padding: 4px 7px !important; }
+.mobile-new .chosen-service-capsule > div > div { flex-wrap: wrap; gap: 3px !important; }
+.mobile-new .chosen-service-capsule > div > div > span:first-child span:last-child {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.mobile-new .service-picker {
+  width: min(480px, calc(100vw - 24px));
+  height: min(740px, calc(100dvh - 32px));
+  border: 1px solid #c8d9c4;
+  border-radius: 20px;
+  padding: 16px;
+  color: #345c38;
+  background: white;
+  font-family: Georgia, serif;
+}
+.service-picker[open] { display: flex; flex-direction: column; gap: 12px; }
+.service-picker::backdrop { background: rgba(25,48,29,.32); backdrop-filter: blur(4px); }
+.picker-heading, .picker-summary { display: flex; align-items: center; justify-content: space-between; }
+.picker-heading button { padding-inline: 18px; }
+.picker-summary { justify-content: center; font-weight: bold; }
+.mobile-new .service-picker .appointment-catalog { flex: 1 !important; min-height: 0 !important; height: auto !important; }
+.mobile-new .service-picker .appointment-catalog > div { min-height: 175px !important; }
+.mobile-new .service-picker .service-categories {
+  flex-shrink: 0;
+  justify-content: center;
+}
+.mobile-new .service-picker .service-categories button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding-inline: 7px !important;
+  letter-spacing: .4px !important;
+}
+
+@media (max-height: 760px) {
+  .mobile-new .appointment-totals {
+    grid-template-columns: auto 1fr;
+    gap: 6px !important;
+    padding: 9px 10px !important;
+  }
+  .mobile-new .appointment-totals > div:nth-child(-n+2) > span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .mobile-new .appointment-totals > div:nth-child(2) { justify-self: end; }
+  .mobile-new .appointment-totals > :nth-child(n+3) { grid-column: 1 / -1; }
+  .mobile-new .appointment-form-column { gap: 5px !important; }
+  .mobile-new .appointment-summary { gap: 6px !important; }
+  .mobile-new .appointment-summary > :first-child { padding: 6px 8px !important; }
+  .mobile-new > div:last-child { padding-top: 8px !important; }
+}

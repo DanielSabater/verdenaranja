@@ -6,6 +6,7 @@ import { fmt, apptTotal } from "../../utils/appointments.js"
 import { Overlay, ModalHeader, Field, GhostBtn, SolidBtn, inputStyle, modalBox } from "../ui/index.jsx"
 import { getApptClientPhone, formatWaNumber, generateReminderMessage, openWhatsAppLink, cleanClientName, normalizeStr, extractClientPhone, extractNumberFromText, ensurePhoneInName } from "../../utils/whatsapp.js"
 import { fmtDate, todayKey } from "../../utils/dates.js"
+import { useMobileBackLayer } from "../../hooks/useMobileBack.js"
 import { useIsMobile } from "../../hooks/useIsMobile.js"
 import { orderAppointmentServices } from "../../utils/appointmentServiceOrder.js"
 import { pastedArgentineMoney } from "../../utils/argentineMoney.js"
@@ -42,6 +43,37 @@ function playPaySound() {
   } catch {
     // Un problema de audio no debe interrumpir el cobro.
   }
+}
+
+function ServicePicker({ mobile, count, subtotal, children }) {
+  const dialog = useRef(null)
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    dialog.current?.close()
+    setOpen(false)
+  }
+  useMobileBackLayer(open && mobile, close)
+  useEffect(() => {
+    if (!mobile) setOpen(false)
+  }, [mobile])
+  if (!mobile) return children
+  return <>
+    <button type="button" className="appointment-add" id="appointment-add" aria-haspopup="dialog"
+      onClick={() => { dialog.current.showModal(); setOpen(true) }}>＋ Agregar servicio</button>
+    <dialog ref={dialog} className="service-picker" aria-label="Agregar servicios"
+      onClose={() => setOpen(false)}
+      onKeyDown={e => {
+        e.stopPropagation()
+        if (e.key === "Escape") { e.preventDefault(); close() }
+      }}>
+      <div className="picker-heading">
+        <strong>Elegir servicios</strong>
+        <button type="button" onClick={close}>Listo</button>
+      </div>
+      {children}
+      <div className="picker-summary" aria-live="polite">{count} {count === 1 ? "servicio" : "servicios"} · {fmt(subtotal)}</div>
+    </dialog>
+  </>
 }
 
 function ChosenServiceRow({ group, onIncrease, onDecrease }) {
@@ -204,6 +236,7 @@ export function AppModals({
   const savedClient = savedClientForValue(ensurePhoneInName(clientName, clientPhone), safeClientes)
     || savedClientForValue(clientName, safeClientes)
   const isMobile = useIsMobile(820)
+  const mobileNew = isMobile && modal && !modal.editKey && !isNoteMode && modalMode === "form"
 
   useEffect(() => {
     if (!modal) return
@@ -334,7 +367,7 @@ export function AppModals({
                                       setShowSug(false);
                                       const nextId = !apptNotes.trim()
                                         ? "appointment-notes-input"
-                                        : "search-services-input";
+                                        : mobileNew ? "appointment-add" : "search-services-input";
                                       requestAnimationFrame(() => document.getElementById(nextId)?.focus());
                                     }}
                                     style={{ padding: "8px 12px", cursor: "pointer", borderBottom: `1px solid ${C.greenPale}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}
@@ -443,7 +476,7 @@ export function AppModals({
       {modal && (
         <Overlay onClose={() => setModal(null)} style={{ "--appointment-sheet-height": isNoteMode ? "auto" : "100%" }}>
           <div
-            className={`modal-sheet appointment-modal${!isNoteMode && modalMode === "form" ? " appointment-classic" : ""}`}
+            className={`modal-sheet appointment-modal${mobileNew ? " mobile-new" : ""}${!isNoteMode && modalMode === "form" ? " appointment-classic" : ""}`}
             style={{
               ...modalBox,
               width: isNoteMode ? "min(520px, calc(100vw - 24px))" : "min(960px, calc(100vw - 24px))",
@@ -596,7 +629,7 @@ export function AppModals({
                     >
                       <ModalHeader
                         emoji={modal.editKey ? "✏️" : "🌿"}
-                        sub={modal.editKey ? "Editar turno" : "Nuevo turno"}
+                        sub={mobileNew ? `Nuevo turno · ${fmtDate(currentDate)}` : modal.editKey ? "Editar turno" : "Nuevo turno"}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 10 }}>
                           <span>
@@ -762,11 +795,13 @@ export function AppModals({
                       <div style={{ marginBottom: 4 }}>
                         <textarea
                           id="appointment-notes-input"
+                          className="no-scrollbar"
                           onKeyDown={e => {
                             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                               e.preventDefault()
                               e.stopPropagation()
-                              requestAnimationFrame(() => document.getElementById("search-services-input")?.focus())
+                              if (mobileNew) document.getElementById("appointment-add")?.click()
+                              else requestAnimationFrame(() => document.getElementById("search-services-input")?.focus())
                             }
                           }}
                           aria-label="Observaciones del turno"
@@ -789,6 +824,7 @@ export function AppModals({
                         />
                       </div>
 
+                      <ServicePicker mobile={mobileNew} count={chosenServices.length} subtotal={modalSubtotal}>
                       <section className="appointment-catalog" aria-label="Elegir servicios" style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: isMobile ? 300 : 220, height: isMobile ? 380 : "auto", flex: isMobile ? "none" : "1 0 220px", overflowY: "auto", padding: 12, borderRadius: 14, border: `1.5px solid ${C.greenMint || C.border}`, outline: "1.2px dashed rgba(58, 125, 68, 0.4)", outlineOffset: "-4px", background: C.cream }}>
                         {/* Buscador de servicios */}
                         <input
@@ -808,7 +844,8 @@ export function AppModals({
                             if (e.nativeEvent.isComposing) return;
                             if (e.key === "Enter" && !searchTerm.trim() && serviceHighlightIdx < 0) {
                               e.preventDefault();
-                              document.getElementById("appointment-confirm-button")?.focus();
+                              if (mobileNew) e.currentTarget.closest("dialog")?.close()
+                              else document.getElementById("appointment-confirm-button")?.focus();
                               return;
                             }
                             const list = orderedServices;
@@ -847,7 +884,7 @@ export function AppModals({
                       {/* ── SECCIÓN B: LUEGO LOS SUGERIDOS (CATÁLOGO COMPLETO) ── */}
                       <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
                         {/* Filtros de Categoría */}
-                        <div style={{ display: "flex", gap: 5, marginBottom: 8, flexWrap: "wrap" }}>
+                        <div className="service-categories" style={{ display: "flex", gap: 5, marginBottom: 8, flexWrap: "wrap" }}>
                           {serviceCategories.map(category => {
                             const cat = category.id
                             return (
@@ -946,15 +983,16 @@ export function AppModals({
                         </div>
                       </div>
                       </section>
+                      </ServicePicker>
                     </div>
                     <aside className="appointment-summary no-scrollbar" aria-label="Resumen del turno" style={{ flex: isMobile ? "none" : "1 1 0", minWidth: 0, overflowY: isMobile ? "visible" : "auto", padding: isMobile ? 0 : "8px 0 8px 6px", borderLeft: isMobile ? "none" : `1px solid ${C.borderLight}`, display: "flex", flexDirection: "column", gap: 14 }}>
-                      <div>
+                      {!mobileNew && <div>
                         <div style={{ fontSize: 11, letterSpacing: 2, color: C.green, marginBottom: 12 }}>RESUMEN DEL TURNO</div>
                         <div style={{ fontSize: 20, color: C.text, overflowWrap: "anywhere" }}>{cleanClientName(clientName) || "Sin clienta seleccionada"}</div>
                         {clientPhone && <div style={{ fontSize: 13, color: C.textSoft, marginTop: 5 }}>{clientPhone}</div>}
                         {clientAnalysis.isRecognized && <div style={{ fontSize: 11, color: "#996515", marginTop: 8 }}>{clientAnalysis.visitCount} turnos históricos{clientAnalysis.lastVisit ? ` · Última visita: ${fmtDate(clientAnalysis.lastVisit)}` : ""}</div>}
                         <div style={{ fontSize: 13, color: C.textSoft, marginTop: 12 }}>{fmtDate(currentDate)} · {(allProfessionals || professionals)?.find(p => p.id === modal.profId)?.name}</div>
-                      </div>
+                      </div>}
                       {/* ── 5. RESUMEN DE SERVICIOS SELECCIONADOS ── */}
                       <div style={{
                         marginTop: 2,
@@ -979,7 +1017,7 @@ export function AppModals({
 
                         {groupedChosenServices.length === 0 ? (
                           <div style={{ fontSize: 11, color: C.textSoft, fontStyle: "italic", textAlign: "center", padding: "10px 0" }}>
-                            Elegí servicios en la lista para armar el turno.
+                            {mobileNew ? "Todavía no elegiste servicios" : "Elegí servicios en la lista para armar el turno."}
                           </div>
                         ) : (
                           <div className="chosen-services-scroll" style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: isMobile ? 250 : 330, overflowY: "auto", paddingRight: 4, paddingBottom: 2 }}>
@@ -996,8 +1034,8 @@ export function AppModals({
                         )}
                       </div>
 
-                      {apptNotes.trim() && <div style={{ padding: 12, borderRadius: 10, background: C.cream, color: C.textSoft, fontSize: 13, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Observaciones</strong><div style={{ marginTop: 6 }}>{apptNotes}</div></div>}
-                      <div style={{ marginTop: "auto", padding: 16, borderRadius: 12, background: C.greenPale, border: `1.5px solid ${C.border}`, outline: "1.2px dashed rgba(58, 125, 68, 0.4)", outlineOffset: "-4px", display: "grid", gap: 12 }}>
+                      {!mobileNew && apptNotes.trim() && <div style={{ padding: 12, borderRadius: 10, background: C.cream, color: C.textSoft, fontSize: 13, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><strong>Observaciones</strong><div style={{ marginTop: 6 }}>{apptNotes}</div></div>}
+                      <div className="appointment-totals" style={{ marginTop: "auto", padding: 16, borderRadius: 12, background: C.greenPale, border: `1.5px solid ${C.border}`, outline: "1.2px dashed rgba(58, 125, 68, 0.4)", outlineOffset: "-4px", display: "grid", gap: 12 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>Duración total</span><strong>{modalDuration} min</strong></div>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>Horario</span><strong>{modal.hour}–{(() => { const [h, m] = modal.hour.split(":").map(Number); const total = h * 60 + m + Number(modalDuration || 0); return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}` })()}</strong></div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 12, borderTop: `1px solid ${C.border}` }}><span style={{ fontSize: 15 }}>Total</span><strong style={{ fontSize: 24, color: C.orange }}>{fmt(modalSubtotal)}</strong></div>
