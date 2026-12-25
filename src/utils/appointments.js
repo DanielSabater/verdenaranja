@@ -68,10 +68,10 @@ export const getCommissionSnapshot = a => a?.paid && a.commissionSnapshot?.versi
 export const commissionServicesFor = (a, activeServices = []) => getCommissionSnapshot(a)?.services || activeServices
 
 const effectiveCommissionPct = (a, globalPct, dateExceptions, apptDate, professionals) => {
-  const prof = professionals.find(p => String(p.id) === String(a?.profId))
+  const prof = professionals?.find(p => String(p.id) === String(a?.profId))
   const profPct = prof?.comisionPct
   let pct = profPct !== undefined && profPct !== null && profPct !== "" ? Number(profPct) : Number(globalPct)
-  if (apptDate && dateExceptions[apptDate] !== undefined) pct = Number(dateExceptions[apptDate])
+  if (apptDate) pct = Number(prof?.commissionByDate?.[apptDate] ?? dateExceptions?.[apptDate] ?? pct)
   return Number.isFinite(pct) ? pct : 0
 }
 
@@ -127,23 +127,7 @@ export const apptComisionTotal = (a, globalComisionPct, activeServices = [], dat
   const services = Array.isArray(a?.services) ? a.services : []
   const totalSvc = services.reduce((s, sv) => s + (sv?.price || 0), 0)
 
-  // Professional specific commission percentage override if defined
-  let basePct = globalComisionPct
-  if (Array.isArray(professionals) && a?.profId) {
-    const prof = professionals.find(p => String(p.id) === String(a.profId))
-    if (prof && prof.comisionPct !== undefined && prof.comisionPct !== null && prof.comisionPct !== "") {
-      const parsed = parseFloat(prof.comisionPct)
-      if (!isNaN(parsed)) {
-        basePct = parsed
-      }
-    }
-  }
-
-  // Check if there is a commission exception for this date
-  let comisionPctToUse = basePct
-  if (apptDate && dateExceptions && typeof dateExceptions === "object" && dateExceptions[apptDate] !== undefined) {
-    comisionPctToUse = parseFloat(dateExceptions[apptDate])
-  }
+  const comisionPctToUse = effectiveCommissionPct(a, globalComisionPct, dateExceptions, apptDate, professionals)
 
   const paidTotal = apptPaidTotal(a)
 
@@ -197,14 +181,14 @@ export const getApptSlots = (a) => {
 }
 
 /** Calcula cuánto espacio consecutivo puede ocupar un turno en su destino. */
-export function getAppointmentPlacement(appointment, startHour, isUnavailable) {
-  const start = HOURS.indexOf(startHour)
+export function getAppointmentPlacement(appointment, startHour, isUnavailable, hours = HOURS) {
+  const start = hours.indexOf(startHour)
   if (!appointment || start < 0) return { canDrop: false }
 
   const requestedSlots = appointment.originalSlots ?? getApptSlots(appointment)
   let availableSlots = 0
   while (availableSlots < requestedSlots) {
-    const hour = HOURS[start + availableSlots]
+    const hour = hours[start + availableSlots]
     if (!hour || isUnavailable(hour)) break
     availableSlots++
   }
@@ -307,7 +291,7 @@ export const isHourScheduleBlocked = (prof, hour, dateStr, dayAppointments = nul
 /**
  * Comprueba si un horario/slot específico está ocupado por otro turno o bloqueo en ese día.
  */
-export const isSlotOccupied = (dayAppointments = {}, profId, hour, ignoreKey = null, prof = null, dateStr = null) => {
+export const isSlotOccupied = (dayAppointments = {}, profId, hour, ignoreKey = null, prof = null, dateStr = null, hours = HOURS) => {
   if (prof && isHourScheduleBlocked(prof, hour, dateStr, dayAppointments)) {
     const directAppt = dayAppointments?.[cellKey(profId, hour)]
     if (!directAppt) return true
@@ -321,13 +305,13 @@ export const isSlotOccupied = (dayAppointments = {}, profId, hour, ignoreKey = n
     const [pid, h] = k.split("||")
     if (String(pid) !== String(profId)) continue
 
-    const startIdx = HOURS.indexOf(h)
+    const startIdx = hours.indexOf(h)
     if (startIdx < 0) continue
     const requestedSlots = getApptSlots(a)
 
     let actualSlots = requestedSlots
     for (let s = 1; s < requestedSlots; s++) {
-      const checkHour = HOURS[startIdx + s]
+      const checkHour = hours[startIdx + s]
       if (!checkHour) { actualSlots = s; break }
       const checkKey = cellKey(profId, checkHour)
       if (dayAppointments[checkKey]) {
@@ -336,7 +320,7 @@ export const isSlotOccupied = (dayAppointments = {}, profId, hour, ignoreKey = n
       }
     }
 
-    const targetIdx = HOURS.indexOf(hour)
+    const targetIdx = hours.indexOf(hour)
     if (targetIdx > startIdx && targetIdx < startIdx + actualSlots) {
       return true
     }
@@ -347,19 +331,19 @@ export const isSlotOccupied = (dayAppointments = {}, profId, hour, ignoreKey = n
 /**
  * Comprueba si un rango de horarios (a partir de startHour) está completamente libre para la duración en slots requerida.
  */
-export const checkSlotAvailability = (dayAppointments = {}, profId, startHour, neededSlots = 1, ignoreKey = null, prof = null, dateStr = null) => {
-  const startIdx = HOURS.indexOf(startHour)
+export const checkSlotAvailability = (dayAppointments = {}, profId, startHour, neededSlots = 1, ignoreKey = null, prof = null, dateStr = null, hours = HOURS) => {
+  const startIdx = hours.indexOf(startHour)
   if (startIdx < 0) return { available: false, reason: "Horario inválido" }
-  if (startIdx + neededSlots > HOURS.length) return { available: false, reason: "Excede horario de cierre" }
+  if (startIdx + neededSlots > hours.length) return { available: false, reason: "Excede horario de cierre" }
 
   for (let s = 0; s < neededSlots; s++) {
-    const checkHour = HOURS[startIdx + s]
+    const checkHour = hours[startIdx + s]
     if (prof && isHourOutsideSchedule(prof, checkHour, dateStr, dayAppointments) && !dayAppointments?.[cellKey(profId, checkHour)]) {
       const daySched = getProfDaySchedule(prof, dateStr)
       const label = daySched?.active === false ? "No trabaja este día" : "Fuera de horario"
       return { available: false, reason: label, conflictHour: checkHour }
     }
-    if (isSlotOccupied(dayAppointments, profId, checkHour, ignoreKey)) {
+    if (isSlotOccupied(dayAppointments, profId, checkHour, ignoreKey, null, dateStr, hours)) {
       const occupyingAppt = dayAppointments[cellKey(profId, checkHour)]
       const label = occupyingAppt?.isBlocked ? "Horario bloqueado" : (occupyingAppt?.client ? `Ocupado (${occupyingAppt.client})` : "Ocupado")
       return { available: false, reason: label, conflictHour: checkHour }
@@ -372,9 +356,9 @@ export const checkSlotAvailability = (dayAppointments = {}, profId, startHour, n
 /**
  * Obtiene la lista completa de horarios del día con su estado de disponibilidad para la duración requerida.
  */
-export const getAvailableHoursForDay = (dayAppointments = {}, profId, neededSlots = 1, ignoreKey = null, prof = null, dateStr = null) => {
-  return HOURS.map(hour => {
-    const check = checkSlotAvailability(dayAppointments, profId, hour, neededSlots, ignoreKey, prof, dateStr)
+export const getAvailableHoursForDay = (dayAppointments = {}, profId, neededSlots = 1, ignoreKey = null, prof = null, dateStr = null, hours = HOURS) => {
+  return hours.map(hour => {
+    const check = checkSlotAvailability(dayAppointments, profId, hour, neededSlots, ignoreKey, prof, dateStr, hours)
     return {
       hour,
       available: check.available,

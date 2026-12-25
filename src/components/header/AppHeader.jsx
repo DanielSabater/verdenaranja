@@ -10,6 +10,7 @@ import { useMobileBackLayer } from "../../hooks/useMobileBack.js"
 import { useIsMobile } from "../../hooks/useIsMobile.js"
 import { DailySummaryModal } from "../modals/DailySummaryModal.jsx"
 import { CalendarModal } from "../modals/CalendarModal.jsx"
+import { hasDaySettings } from "../../utils/daySettings.js"
 import { DateActionsMenu } from "./DateActionsMenu.jsx"
 
 function getRamaEmoji(rama) {
@@ -26,7 +27,7 @@ export const AppHeader = memo(function AppHeader({
   config, activeView, setActiveView, saveStatus, connStatus, totalByMethod, grandTotal, grandEarnings, onLogout,
   currentDate, setCurrentDate, calendarOpen, setCalendarOpen, calViewDate, setCalViewDate, allData, onQuickGasto,
   professionals, activeRama, setActiveRama, ramas, privacyMode, gastos,
-  notebookOpen, onOpenNotebook, todoTasks, onOpenSearchTurnos, onNavigateToTurno, onDeleteAppointment, clientes
+  onDaySettings, notebookOpen, onOpenNotebook, todoTasks, onOpenSearchTurnos, onNavigateToTurno, onDeleteAppointment, clientes
 }) {
   const tKey = todayKey()
   const showHolidayGarland = showSeasonalDecorations(config.seasonalDecorations, tKey)
@@ -332,7 +333,12 @@ export const AppHeader = memo(function AppHeader({
     }
   }, [activeView])
 
+  const dayAction = useMemo(() => ({
+    id: "dia", label: "Configuración del día", content: "⚙️",
+    bg: "#fff6df", action: onDaySettings
+  }), [onDaySettings])
   const fanItems = useMemo(() => [
+    dayAction,
     {
       id: "notas",
       label: "Anotador",
@@ -383,7 +389,7 @@ export const AppHeader = memo(function AppHeader({
       color: calendarOpen ? "#ffffff" : undefined,
       action: () => { setCalViewDate(currentDate.slice(0, 7)); setCalendarOpen(true) }
     }
-  ], [hasUncheckedTasks, isLiquid, currentDate, tKey, calendarOpen, onOpenNotebook, onOpenSearchTurnos, handleHoyClick, onQuickGasto, setCalendarOpen])
+  ], [dayAction, hasUncheckedTasks, isLiquid, currentDate, tKey, calendarOpen, onOpenNotebook, onOpenSearchTurnos, handleHoyClick, onQuickGasto, setCalendarOpen])
 
   const navigationButtons = VIEWS.map(v => (
     <button key={v.id} type="button" aria-current={activeView === v.id ? "page" : undefined}
@@ -1092,8 +1098,8 @@ export const AppHeader = memo(function AppHeader({
                   {fanItems.map((item, idx) => {
                     // Distribuir las acciones hacia arriba y hacia la izquierda.
                     const rad = Math.PI - idx * Math.PI / (2 * (fanItems.length - 1))
-                    const tx = Math.round(136 * Math.cos(rad))
-                    const ty = Math.round(-136 * Math.sin(rad))
+                    const tx = Math.round(158 * Math.cos(rad))
+                    const ty = Math.round(-158 * Math.sin(rad))
 
                     return (
                       <button
@@ -1135,7 +1141,7 @@ export const AppHeader = memo(function AppHeader({
                             : `translate(0px, 0px) scale(0.2)`,
                           transition: isFanOpen
                             ? `transform .32s cubic-bezier(0.34, 1.56, 0.64, 1) ${idx * 28}ms, opacity .22s ease ${idx * 28}ms`
-                            : `transform .22s cubic-bezier(0.4, 0, 0.2, 1) ${(4 - idx) * 20}ms, opacity .18s ease ${(4 - idx) * 20}ms`,
+                            : `transform .22s cubic-bezier(0.4, 0, 0.2, 1) ${(fanItems.length - 1 - idx) * 20}ms, opacity .18s ease ${(fanItems.length - 1 - idx) * 20}ms`,
                           zIndex: 119
                         }}
                       >
@@ -1289,6 +1295,7 @@ export const AppHeader = memo(function AppHeader({
                   const paidCount = dayAppts.filter(a => a.paid).length
                   const ratio = totalCount > 0 ? paidCount / totalCount : 0
                   const isClosed = !!dayRaw.closed
+                  const specialDay = hasDaySettings(config, dk)
                   
                   let dynamicBg = "transparent"
                   let textColor = isSun ? "#ddd" : C.textSoft
@@ -1304,7 +1311,7 @@ export const AppHeader = memo(function AppHeader({
                   }
 
                   return (
-                    <button key={dk} type="button" aria-label={isMobile ? `${day} de ${monthName} de ${y}${isClosed ? ", cerrado" : ""}` : undefined} aria-current={isCur ? "date" : undefined} data-active={isCur} disabled={isSun} onClick={() => !isSun && setCurrentDate(dk)} style={{
+                    <button key={dk} type="button" title={specialDay ? "Día con configuración especial" : undefined} aria-label={isMobile ? `${day} de ${monthName} de ${y}${isClosed ? ", cerrado" : ""}` : undefined} aria-current={isCur ? "date" : undefined} data-active={isCur} disabled={isSun} onClick={() => !isSun && setCurrentDate(dk)} style={{
                       minWidth: isMobile ? 32 : 36, height: 46, borderRadius: 10, flexShrink: 0,
                       border: `2px solid ${isCur ? C.gold : (isT ? C.greenMint : "transparent")}`,
                       background: isCur ? `linear-gradient(135deg,${C.gold},${C.goldLight})` : (useDynamic ? dynamicBg : (isT ? C.greenPale : (totalCount > 0 ? "#f5faf5" : "transparent"))),
@@ -1315,6 +1322,7 @@ export const AppHeader = memo(function AppHeader({
                       boxShadow: isCur ? `0 4px 12px ${C.gold}55` : "none",
                       transition: "all .2s ease",
                     }}>
+                      {specialDay && <span aria-hidden="true" className="special-day-dot" />}
                       {isClosed && <div style={{ position: "absolute", top: 2, right: 2, fontSize: 7, filter: isCur ? "brightness(2)" : "none" }}>🔒</div>}
                       <div style={{ fontSize: 8, letterSpacing: "1px", textTransform: "uppercase", opacity: .7 }}>{["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sá"][dow]}</div>
                       <div style={{ fontSize: 13, fontWeight: isCur || isT || totalCount > 0 ? "bold" : "normal" }}>{day}</div>
@@ -1406,9 +1414,10 @@ export const AppHeader = memo(function AppHeader({
               </div>
             </div>, document.body)}
 
-            {/* Accesos rápidos: Hoy en la base y tres islas independientes. */}
+            {/* Accesos rápidos: Hoy en la base y acciones de la agenda. */}
             {createPortal(<DateActionsMenu isLiquid={isLiquid} awayFromToday={currentDate !== tKey} items={[
               { id: "hoy", label: "Hoy", content: "◎", action: handleHoyClick, highlighted: currentDate !== tKey },
+              dayAction,
               { id: "buscar", label: "Buscar turnos", content: "🔍", action: onOpenSearchTurnos },
               { id: "gasto", label: "Gasto rápido", content: "💸", action: onQuickGasto },
               { id: "calendario", label: "Calendario", content: "📅", action: () => {

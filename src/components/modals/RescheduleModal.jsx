@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react"
 import { C } from "../../constants/colors.js"
-import { HOURS } from "../../constants/data.js"
+import { hoursForDay } from "../../utils/daySettings.js"
 import { fmtDate, toDateKey, todayKey, nextWorkDay, DIAS_ES, MESES_ES } from "../../utils/dates.js"
 import { fmt, apptTotal, apptDur, getApptSlots, checkSlotAvailability, getAppointmentPlacement, hasRealAppointments } from "../../utils/appointments.js"
 import { Overlay, ModalHeader, Field, GhostBtn, modalBox } from "../ui/index.jsx"
@@ -124,12 +124,13 @@ export function RescheduleContent({
   // Disponibilidad de horarios para la profesional y fecha elegida
   const ignoreKey = fromDate === targetDate ? fromKey : null
   const hoursAvailability = useMemo(() => {
-    const check = hour => checkSlotAvailability(targetDayAppts, targetProfId, hour, 1, ignoreKey, curTargetProf, targetDate)
-    return HOURS.map(hour => {
-      const placement = getAppointmentPlacement(appt, hour, slot => !check(slot).available)
+    const hours = hoursForDay(config.dayHours?.[targetDate])
+    const check = hour => checkSlotAvailability(targetDayAppts, targetProfId, hour, 1, ignoreKey, curTargetProf, targetDate, hours)
+    return hours.map(hour => {
+      const placement = getAppointmentPlacement(appt, hour, slot => !check(slot).available, hours)
       return { hour, available: placement.canDrop, reason: check(hour).reason, placement }
     })
-  }, [appt, targetDayAppts, targetProfId, ignoreKey, curTargetProf, targetDate])
+  }, [appt, targetDayAppts, targetProfId, ignoreKey, curTargetProf, targetDate, config.dayHours])
 
   useEffect(() => {
     if (selectedHour && !hoursAvailability.some(hour => hour.hour === selectedHour && hour.available)) {

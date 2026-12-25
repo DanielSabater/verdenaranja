@@ -1,8 +1,10 @@
+import { hoursForDay } from "./utils/daySettings.js"
+import { DaySettingsModal } from "./components/modals/DaySettingsModal.jsx"
 import { resizeDistances } from "./utils/resizeCardBounds.js"
 import { useMobileNavigation } from "./hooks/useMobileBack.js"
 import { useState, useRef, useCallback, useMemo, useEffect } from "react"
 import { C } from "./constants/colors.js"
-import { PAYMENT_METHODS, HOURS, APP_VERSION, getModalOverlayStyle } from "./constants/data.js"
+import { PAYMENT_METHODS, APP_VERSION, getModalOverlayStyle } from "./constants/data.js"
 import { applyAppointmentPlacement, appointmentWithoutServices, getAppointmentPlacement, fmt, cellKey, apptTotal, apptDur, apptPaidTotal, apptComisionableTotal, apptComisionTotal, createCommissionSnapshot, getApptSlots, isHourScheduleBlocked } from "./utils/appointments.js"
 import { toDateKey, todayKey, isWorkDay, nextWorkDay, addMonths, DIAS_ES, MESES_ES, fmtDate } from "./utils/dates.js"
 import { normalizeStr, formatWaNumber, generateRescheduleMessage, openWhatsAppLink } from "./utils/whatsapp.js"
@@ -279,6 +281,7 @@ export default function App() {
     }, date !== currentDate ? 300 : 80)
   }, [ramas, currentDate, allData])
 
+  const [daySettingsOpen, setDaySettingsOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [calViewDate, setCalViewDate] = useState(() => {
     const d = new Date()
@@ -389,7 +392,7 @@ export default function App() {
   activeViewRef.current = activeView
   const isAnyModalOpenRef = useRef(false)
   isAnyModalOpenRef.current = Boolean(
-    modal || payModal || deleteKey || undoPayment || paymentFill.pending || gastoModal || quickGastoModal || arqueoModal || notebookOpen || searchTurnosOpen || historyModalOpen || calendarOpen || rescheduleData
+    modal || payModal || deleteKey || undoPayment || paymentFill.pending || gastoModal || quickGastoModal || arqueoModal || notebookOpen || searchTurnosOpen || historyModalOpen || calendarOpen || daySettingsOpen || rescheduleData
   )
 
   const executeDateJump = useCallback((dayToJump) => {
@@ -684,6 +687,8 @@ export default function App() {
 
 
   const appointments = allData[currentDate] || {}
+  const dayHours = config.dayHours?.[currentDate]
+  const HOURS = useMemo(() => hoursForDay(dayHours), [dayHours])
 
   const professionals = useMemo(() => {
     const activeLower = String(activeRama).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -880,13 +885,13 @@ export default function App() {
       }
     }
     return false
-  }, [appointments])
+  }, [appointments, HOURS])
 
   const getMovePlacement = useCallback((appt, profId, hour, ignoreKey) => {
     const prof = config.professionals.find(item => String(item.id) === String(profId))
     return getAppointmentPlacement(appt, hour, slot =>
-      isOccupied(profId, slot, ignoreKey) || isHourScheduleBlocked(prof, slot, currentDate, appointments))
-  }, [appointments, config.professionals, currentDate, isOccupied])
+      isOccupied(profId, slot, ignoreKey) || isHourScheduleBlocked(prof, slot, currentDate, appointments), HOURS)
+  }, [appointments, config.professionals, currentDate, isOccupied, HOURS])
 
   const showPlacementWarning = (placement) => {
     setTruncateToast(`⚠️ Ajustado a ${placement.durationMins} min · Duración prevista: ${placement.requestedSlots * 30} min`)
@@ -1799,7 +1804,10 @@ export default function App() {
         </div>
       )}
 
+      {daySettingsOpen && <DaySettingsModal key={currentDate} date={currentDate}
+        config={config} setConfig={setConfig} appointments={appointments} onClose={() => setDaySettingsOpen(false)} />}
       <AppHeader
+        onDaySettings={() => setDaySettingsOpen(true)}
         config={config} activeView={activeView}
         onLogout={handleLogout}
         setActiveView={(v) => { setActiveView(v); setCalendarOpen(false) }}
@@ -1863,7 +1871,7 @@ export default function App() {
                 </div>
               )}
 
-              <AppGrid
+              <AppGrid hours={HOURS}
                 professionals={professionals} appointments={appointments} isMobile={isMobile}
                 config={config} setConfig={setConfig}
                 draggingKey={draggingKey} dropTarget={dropTarget} dropValid={dropValid} resizePreview={resizePreview}

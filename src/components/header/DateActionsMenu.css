@@ -66,3 +66,5 @@
   .date-more-menu-bridge { transition: none; }
   .date-more-option-island { transition: none; transform: none; }
 }
+.date-more-item[data-action="dia"] { background: linear-gradient(145deg, #b08036, #825515); }
+.special-day-dot { position: absolute; top: 2px; left: 2px; width: 5px; height: 5px; border-radius: 50%; background: #b8862e; box-shadow: 0 0 0 1px white; }

@@ -1,3 +1,4 @@
+import { closingTime, minutesOf } from "../../utils/daySettings.js"
 import { resizeCardBounds } from "../../utils/resizeCardBounds.js"
 import { gridBorderTarget } from "../../utils/gridBorderTarget.js"
 import { ArrivalPayControl } from "./ArrivalPayControl.jsx"
@@ -5,7 +6,7 @@ import { appointmentCountdown, nextAwaitingAppointment } from '../../utils/appoi
 import ProfessionalName from "../ui/ProfessionalName.jsx"
 import { useState, useRef, useEffect, useLayoutEffect } from "react"
 import { C } from "../../constants/colors.js"
-import { PAYMENT_METHODS, HOURS, BLOCKED_COLORS, getBlockedAlphas } from "../../constants/data.js"
+import { PAYMENT_METHODS, HOURS as defaultHours, BLOCKED_COLORS, getBlockedAlphas } from "../../constants/data.js"
 import { fmt, cellKey, apptTotal, apptDur, apptPaidTotal, apptComisionableTotal, apptComisionTotal, getApptSlots, commissionServicesFor, isServiceExcluido, hasCommissionableServices, getProfDaySchedule, isHourOutsideSchedule, isHourScheduleBlocked } from "../../utils/appointments.js"
 import { Overlay, ModalHeader, GhostBtn, SolidBtn, modalBox } from "../ui/index.jsx"
 import { todayKey, fmtDate } from "../../utils/dates.js"
@@ -289,7 +290,7 @@ function ApptCard({
   const liveHourIdx = isResizing ? resizePreview.hourIdx : HOURS.indexOf(appt.hour)
   const liveEndIdx = liveHourIdx + liveSlots
   const liveHour = HOURS[liveHourIdx] || appt.hour
-  const liveEndHour = liveEndIdx < HOURS.length ? HOURS[liveEndIdx] : "20:00"
+  const liveEndHour = liveEndIdx < HOURS.length ? HOURS[liveEndIdx] : closingTime(HOURS)
   const liveDurMins = liveSlots * 30
 
   const showPaid = appt.paid && !animating
@@ -529,6 +530,7 @@ function ApptCard({
 }
 
 export function AppGrid({
+  hours: HOURS = defaultHours,
   professionals, appointments, isMobile,
   config, setConfig,
   draggingKey, dropTarget, dropValid, resizePreview,
@@ -909,7 +911,7 @@ export function AppGrid({
         const hrs = now.getHours()
         const mins = now.getMinutes()
         let minDiff = Infinity
-        targetHour = "09:00"
+        targetHour = HOURS[0]
         HOURS.forEach(h => {
           const [hStr, mStr] = h.split(":").map(Number)
           const diff = Math.abs((hrs * 60 + mins) - (hStr * 60 + mStr))
@@ -1095,13 +1097,13 @@ export function AppGrid({
   }, [])
 
   const currentMinutes = now.getHours() * 60 + now.getMinutes()
-  const startMinutes = 9 * 60
-  const endMinutes = 20 * 60
+  const startMinutes = minutesOf(HOURS[0])
+  const endMinutes = minutesOf(closingTime(HOURS))
   const isToday = currentDate === todayKey() && currentMinutes >= startMinutes && currentMinutes < endMinutes
 
   const activeHour = (() => {
     if (!isToday) return null
-    let closest = "09:00"
+    let closest = HOURS[0]
     let minDiff = Infinity
     HOURS.forEach(h => {
       const [hStr, mStr] = h.split(":").map(Number)
@@ -1696,7 +1698,7 @@ export function AppGrid({
                       const liveHourIdx = isResizing ? resizePreview.hourIdx : HOURS.indexOf(appt.hour)
                       const liveEndIdx = liveHourIdx + liveSlots
                       const liveHour = HOURS[liveHourIdx] || appt.hour
-                      const liveEndHour = liveEndIdx < HOURS.length ? HOURS[liveEndIdx] : "20:00"
+                      const liveEndHour = liveEndIdx < HOURS.length ? HOURS[liveEndIdx] : closingTime(HOURS)
                       const liveDurMins = liveSlots * 30
 
                       const isToday = currentDate === todayKey()
@@ -1941,7 +1943,7 @@ export function AppGrid({
                       const daySched = getProfDaySchedule(prof, currentDate)
                       const isFullDayOff = daySched && daySched.active === false
                       const schedEndIdx = hIdx + schedBlockSlots
-                      const schedEndHour = schedEndIdx < HOURS.length ? HOURS[schedEndIdx] : "20:00"
+                      const schedEndHour = schedEndIdx < HOURS.length ? HOURS[schedEndIdx] : closingTime(HOURS)
                       const schedDurMins = schedBlockSlots * 30
                       return (
                         <div

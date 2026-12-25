@@ -1,0 +1,73 @@
+.day-settings {
+  width: min(460px, 94vw);
+  max-height: min(90dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: #fffefb;
+  border: 1px solid #d7e4d3;
+  border-radius: 22px;
+  box-shadow: 0 24px 80px #143c1e30;
+  color: #304b35;
+  font: 15px Georgia, serif;
+  overflow: hidden;
+  animation: scaleUp .18s ease-out;
+}
+.day-settings button {
+  font: inherit;
+  color: #356d3f;
+  cursor: pointer;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  min-height: 40px;
+}
+.day-settings button:disabled { opacity: .38; cursor: default; }
+.day-settings button:hover:not(:disabled) { background-color: #e6f2e4; }
+.day-settings :focus-visible { outline: 2px solid #b97c22; outline-offset: 1px; }
+.day-settings header, .day-settings footer, .day-body { padding: 16px clamp(14px, 4vw, 22px); }
+.day-settings header, .day-rate, .day-expand, .day-time > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.day-settings header {
+  background: linear-gradient(115deg,#f1f8ed,#fff8ea);
+  border-bottom: 1px solid #e2e9dd;
+}
+.day-settings header span { color: #98531d; text-transform: uppercase; letter-spacing: 1.7px; font-size: 11px; }
+.day-settings h2 { font-size: clamp(17px, 4vw, 21px); margin: 5px 0 0; font-weight: normal; }
+.day-settings header button { flex: none; width: 40px; font-size: 25px; }
+.day-settings h3 { margin: 0 0 10px; font-size: 16px; }
+.day-body { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; }
+.day-settings p { font-size: 13px; color: #526b54; line-height: 1.4; margin: 9px 0 16px; }
+.day-hours { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.day-time, .day-rates { border-radius: 14px; border: 1px solid #d8e6d4; background: white; }
+.day-time { text-align: center; padding: 10px 6px 6px; background: #f4f9f1; }
+.day-time strong { font-size: 13px; font-weight: normal; }
+.day-time > div { margin-top: 5px; gap: 2px; }
+.day-time button { flex: 0 0 36px; background: white; border: 1px solid #dce6d7; font-size: 21px; }
+.day-time output { font: bold 17px Georgia, serif; font-variant-numeric: tabular-nums; }
+.day-rate, .day-settings .day-expand { padding: 6px 13px; min-height: 46px; }
+.day-rates > .day-rate { font-weight: bold; }
+.day-settings .day-expand { width: 100%; border-radius: 0; border-top: 1px dashed #d3dfca; }
+.day-expand span:last-child { font-size: 20px; }
+#day-team .day-rate { border-top: 1px solid #edf1eb; overflow-wrap: anywhere; }
+.day-number { display: flex; align-items: center; color: #627760; gap: 5px; }
+.day-number input {
+  width: 78px; border: 1px solid #cfdfc9; background: #fafcf8; color: #295832;
+  border-radius: 9px; text-align: center; font: bold 16px Georgia, serif; padding: 9px 2px;
+  appearance: textfield;
+}
+.day-number input::placeholder { color: #7a8778; font-weight: normal; }
+.day-number input::-webkit-inner-spin-button { appearance: none; }
+.day-settings .day-reset { font-size: 13px; color: #98531d; margin-top: -10px; }
+.day-settings footer { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; border-top: 1px solid #e5ebde; }
+.day-settings footer button { border: 1px solid #ccdfc9; min-height: 44px; }
+.day-settings footer button[type="submit"] { background: linear-gradient(135deg,#367541,#54965e); color: white; font-weight: bold; }
+.day-settings footer p { grid-column: 1 / -1; color: #a13d22; margin: 0 0 5px; }
+@media (max-width: 355px) {
+  .day-hours { grid-template-columns: 1fr; }
+  .day-time { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; }
+  .day-time > div { margin: 0; gap: 8px; }
+}
