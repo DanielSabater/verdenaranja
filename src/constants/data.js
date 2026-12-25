@@ -78,7 +78,7 @@ export const CONFIG_DEFAULT = {
   blockedColor:     "rojo",
   blockedOpacity:   3,
   gridStyle:        "cards",
-  premiumLoading:   true,
+  startupAnimation: "logo",
   waReminderMins:   15,
   waOpenMode:       "app",
   waReminderTemplate: DEFAULT_WA_REMINDER_TEMPLATE,

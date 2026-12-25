@@ -70,19 +70,22 @@
     </style>
   </head>
   <body>
-    <div id="root"><div id="intro-first" hidden>
+    <div id="root"><div id="intro-first">
       <div class="intro-base"></div>
       <div class="intro-glass"></div>
       <div class="intro-center"><img src="/logo.png" alt="Verde Naranja" /></div>
     </div></div>
     <script>
+      // Una sola decisión para el primer cuadro y React, incluso sin almacenamiento local.
+      const first = document.getElementById("intro-first")
       try {
-        if (JSON.parse(localStorage.getItem("pv:config"))?.logoIntro) {
-          const first = document.getElementById("intro-first")
-          const tone = localStorage.getItem("pv:introTone")
-          if (tone) first.style.setProperty("--intro-tone", tone)
-          first.hidden = false
+        const mode = localStorage.getItem("pv:startupAnimation")
+        if (mode === "simple" || mode === "premium") {
+          document.documentElement.dataset.startup = mode
+          first.hidden = true
         }
+        const tone = localStorage.getItem("pv:introTone")
+        if (tone) first.style.setProperty("--intro-tone", tone)
       } catch {}
     </script>
     <script type="module" src="/src/main.jsx"></script>

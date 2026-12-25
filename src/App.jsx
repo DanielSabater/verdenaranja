@@ -1654,13 +1654,19 @@ export default function App() {
     })
   }, [setAppointments])
 
-  const [showIntro, setShowIntro] = useState(() => Boolean(config?.logoIntro))
+  const [startup] = useState(() => document.documentElement.dataset.startup || "logo")
+  const [showIntro, setShowIntro] = useState(startup === "logo")
+  // La preferencia sincronizada se aplica recién en el siguiente arranque.
+  useEffect(() => {
+    if (!loaded) return
+    try { localStorage.setItem("pv:startupAnimation", config?.startupAnimation || "logo") } catch {}
+  }, [loaded, config?.startupAnimation])
   const intro = showIntro && <LogoIntro ready={loaded} onFinish={setShowIntro} />
 
   // Show loading only on very first load, not on session changes
   if (!loaded) {
     if (showIntro) return <div className="pv-bg" style={{ height: "100vh" }}>{intro}</div>
-    const isPremium = config?.premiumLoading ?? true
+    const isPremium = startup === "premium"
     return (
       <div style={{ position: "fixed", inset: 0, background: C.cream, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
         {isPremium ? (

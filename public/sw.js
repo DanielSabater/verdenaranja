@@ -1,17 +1,11 @@
 // Service Worker ultra liviano para instalación PWA sin interferir con la red ni con Supabase
-const CACHE_NAME = 'perla-verde-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  // Limpiar todas las cachés anteriores para evitar bloqueos tras nuevos deploys
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(keys.map((k) => caches.delete(k)));
-    }).then(() => self.clients.claim())
-  );
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -20,8 +14,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Estrategia Network-First: Siempre pedir a la red primero
+  // Revalidar el HTML de arranque también en la aplicación instalada.
+  const options = event.request.mode === "navigate" ? { cache: "no-cache" } : undefined
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request, options).catch(() => caches.match(event.request))
   );
 });

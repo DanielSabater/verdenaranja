@@ -2234,12 +2234,8 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
             <div style={{ background:C.cream, padding:"12px 16px", borderRadius:12, border:'1.5px solid '+C.border, marginTop:10 }}>
               <label style={{ display:"grid", gap:8, fontSize:13, color:C.text }}>
                 Animación de arranque
-                <select value={config.logoIntro ? "logo" : config.premiumLoading === false ? "simple" : "premium"}
-                  onChange={event => {
-                    const mode = event.target.value
-                    setConfig(previous => ({ ...previous, logoIntro: mode === "logo",
-                      premiumLoading: mode === "logo" ? previous.premiumLoading : mode === "premium" }))
-                  }}
+                <select value={config.startupAnimation || "logo"}
+                  onChange={event => updateConfig("startupAnimation", event.target.value)}
                   style={{ width:"100%", padding:"10px 12px", borderRadius:10, border:'1px solid '+C.border, background:"white", color:C.green, font:"bold 16px Georgia, serif" }}>
                   <option value="simple">Simple</option>
                   <option value="premium">Premium</option>
@@ -2247,8 +2243,8 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
                 </select>
               </label>
               <div style={{ fontSize:12, color:C.textSoft, marginTop:7, lineHeight:1.4 }}>
-                {config.logoIntro ? "El logo gira sobre el fondo desenfocado hasta llegar a la cabecera." :
-                  config.premiumLoading === false ? "Logo pequeño con giro continuo." : "Tarjeta de vidrio con burbujas de color."}
+                {(config.startupAnimation || "logo") === "logo" ? "El logo gira sobre el fondo desenfocado hasta llegar a la cabecera." :
+                  config.startupAnimation === "simple" ? "Logo pequeño con giro continuo." : "Tarjeta de vidrio con burbujas de color."}
                 {" "}Se aplica al recargar.
               </div>
             </div>
