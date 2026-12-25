@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react"
 
-export default function LogoIntro({ ready, onFinish }) {
+export default function LogoIntro({ ready, onFinish, expanding = false }) {
   const logo = useRef(null)
   const glass = useRef(null)
 
@@ -24,7 +24,8 @@ export default function LogoIntro({ ready, onFinish }) {
     const y = end.top + end.height / 2 - start.top - start.height / 2
     const oldVisibility = target.style.visibility
     target.style.visibility = "hidden"
-    const timing = { duration: 1050, delay: 360, fill: "both", easing: "cubic-bezier(.45,0,.16,1)" }
+    const timing = { duration: 1050, delay: expanding ? 0 : 360,
+      direction: expanding ? "reverse" : "normal", fill: "both", easing: "cubic-bezier(.45,0,.16,1)" }
     const flight = image.animate([
       { transform: "translate(0,0) rotate(0deg) scale(1)" },
       { transform: `translate(${x}px,${y}px) rotate(360deg) scale(${end.width / start.width})` }
@@ -39,11 +40,11 @@ export default function LogoIntro({ ready, onFinish }) {
       flight.cancel()
       fade.cancel()
     }
-  }, [ready, onFinish])
+  }, [ready, onFinish, expanding])
 
   return <>
     <div ref={glass} className="intro-glass" />
-    <div className={ready ? "intro-center is-ready" : "intro-center"} role="status" aria-label="Cargando Verde Naranja">
+    <div className={expanding ? "intro-center is-expanding" : ready ? "intro-center is-ready" : "intro-center"} role="status" aria-label="Cargando Verde Naranja">
       <img ref={logo} src="/logo.png" alt="" fetchPriority="high" />
     </div>
     {!ready && <div className="intro-base" />}

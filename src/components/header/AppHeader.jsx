@@ -1,3 +1,4 @@
+import LogoIntro from "../LogoIntro.jsx"
 import { createPortal } from "react-dom"
 import { memo, useState, useRef, useEffect, useMemo } from "react"
 import { C } from "../../constants/colors.js"
@@ -307,9 +308,13 @@ export const AppHeader = memo(function AppHeader({
   useEffect(() => {
     if (!isMobile) setMenuOpen(false)
   }, [isMobile])
+  const [reloading, setReloading] = useState(false)
   const logoAction = isMobile ? "Abrir menú de navegación" : "Recargar aplicación"
   const handleLogo = () => {
-    if (!isMobile) return window.location.reload()
+    if (!isMobile) {
+      if ((config?.startupAnimation || "logo") !== "logo") return reloadPage()
+      return setReloading(true)
+    }
     setIsFanOpen(false)
     drawer.current.showModal()
     setMenuOpen(true)
@@ -432,6 +437,10 @@ export const AppHeader = memo(function AppHeader({
             {navigationButtons}
           </nav>
         </dialog>
+      )}
+      {reloading && createPortal(
+        <LogoIntro ready expanding onFinish={reloadPage} />,
+        document.body
       )}
       <header
         className={`app-header-main${activeView === "turnos" ? " header-turnos-active" : ""}${showHolidayGarland ? " header-holiday-garland" : ""}`}
@@ -1448,3 +1457,7 @@ export const AppHeader = memo(function AppHeader({
     </>
   )
 })
+
+function reloadPage() {
+  window.location.reload()
+}

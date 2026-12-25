@@ -57,6 +57,7 @@
       .intro-center.is-ready::after {
         animation: intro-orbit 1.35s linear infinite, intro-complete 360ms ease-out forwards;
       }
+      .intro-center.is-expanding::after { display: none; }
       @keyframes intro-orbit { to { transform: rotate(1turn); } }
       @keyframes intro-complete {
         0% { --intro-arc: 112deg; }
