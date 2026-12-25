@@ -2231,15 +2231,26 @@ export default function ConfigView({ planillaRamas = ["manos"], config, setConfi
               </button>
             </div>
 
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", background:C.cream, padding:"12px 16px", borderRadius:12, border:`1.5px solid ${C.border}`, marginTop: 10 }}>
-              <div>
-                <div style={{ fontSize:12, color:C.text }}>Efecto de Carga Premium</div>
-                <div style={{ fontSize:10, color:C.textSoft }}>Activa la pantalla de carga Apple-style con burbujas y desenfoque dinámico</div>
+            <div style={{ background:C.cream, padding:"12px 16px", borderRadius:12, border:'1.5px solid '+C.border, marginTop:10 }}>
+              <label style={{ display:"grid", gap:8, fontSize:13, color:C.text }}>
+                Animación de arranque
+                <select value={config.logoIntro ? "logo" : config.premiumLoading === false ? "simple" : "premium"}
+                  onChange={event => {
+                    const mode = event.target.value
+                    setConfig(previous => ({ ...previous, logoIntro: mode === "logo",
+                      premiumLoading: mode === "logo" ? previous.premiumLoading : mode === "premium" }))
+                  }}
+                  style={{ width:"100%", padding:"10px 12px", borderRadius:10, border:'1px solid '+C.border, background:"white", color:C.green, font:"bold 16px Georgia, serif" }}>
+                  <option value="simple">Simple</option>
+                  <option value="premium">Premium</option>
+                  <option value="logo">Logo en movimiento</option>
+                </select>
+              </label>
+              <div style={{ fontSize:12, color:C.textSoft, marginTop:7, lineHeight:1.4 }}>
+                {config.logoIntro ? "El logo gira sobre el fondo desenfocado hasta llegar a la cabecera." :
+                  config.premiumLoading === false ? "Logo pequeño con giro continuo." : "Tarjeta de vidrio con burbujas de color."}
+                {" "}Se aplica al recargar.
               </div>
-              <button onClick={() => updateConfig("premiumLoading", !(config.premiumLoading ?? true))}
-                style={{ width:44, height:24, borderRadius:12, border:"none", background:(config.premiumLoading ?? true)?C.green:"#ddd", cursor:"pointer", position:"relative", transition:"background .2s" }}>
-                <div style={{ width:20, height:20, borderRadius:"50%", background:"#fff", position:"absolute", top:2, transition:"left .2s", left:(config.premiumLoading ?? true)?"22px":"2px" }}/>
-              </button>
             </div>
           </CfgField>
 

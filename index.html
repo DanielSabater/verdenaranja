@@ -15,9 +15,76 @@
     <meta name="apple-mobile-web-app-title" content="Perla Verde" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="preload" as="image" href="/logo.png" />
+    <style>
+      .intro-base, .intro-glass, .intro-center { position: fixed; inset: 0; }
+      .intro-base {
+        background:
+          radial-gradient(ellipse at 20% 24%, #b9dcc2, transparent 40%),
+          radial-gradient(ellipse at 84% 78%, #ffcd95, transparent 42%),
+          repeating-linear-gradient(0deg, #fdfaf6 0 80px, #e1ecda 80px 140px);
+      }
+      .intro-glass {
+        z-index: 99999;
+        background: var(--modal-overlay-bg, var(--intro-tone, rgba(20,40,24,.4)));
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+      }
+      .intro-center { z-index: 100000; display: grid; place-items: center; overflow: hidden; }
+      .intro-center img {
+        width: min(84vmin, 680px); aspect-ratio: 1; object-fit: cover;
+        border-radius: 50%; background: white; box-shadow: 0 20px 70px #173a2726, 0 2px 8px #173a2714;
+      }
+      @property --intro-arc {
+        syntax: "<angle>";
+        inherits: false;
+        initial-value: 112deg;
+      }
+      .intro-center::after {
+        content: "";
+        position: absolute;
+        width: min(89vmin, 720px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        padding: clamp(3px, .65vmin, 5px);
+        box-sizing: border-box;
+        background: conic-gradient(#b5d379, #ffad43 var(--intro-arc, 112deg), #ffffff59 var(--intro-arc, 112deg));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        animation: intro-orbit 1.35s linear infinite;
+      }
+      .intro-center.is-ready::after {
+        animation: intro-orbit 1.35s linear infinite, intro-complete 360ms ease-out forwards;
+      }
+      @keyframes intro-orbit { to { transform: rotate(1turn); } }
+      @keyframes intro-complete {
+        0% { --intro-arc: 112deg; }
+        62%, 100% { --intro-arc: 360deg; }
+        75% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .intro-center::after, .intro-center.is-ready::after { animation: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="intro-first" hidden>
+      <div class="intro-base"></div>
+      <div class="intro-glass"></div>
+      <div class="intro-center"><img src="/logo.png" alt="Verde Naranja" /></div>
+    </div></div>
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem("pv:config"))?.logoIntro) {
+          const first = document.getElementById("intro-first")
+          const tone = localStorage.getItem("pv:introTone")
+          if (tone) first.style.setProperty("--intro-tone", tone)
+          first.hidden = false
+        }
+      } catch {}
+    </script>
     <script type="module" src="/src/main.jsx"></script>
     <script>
       if ('serviceWorker' in navigator) {

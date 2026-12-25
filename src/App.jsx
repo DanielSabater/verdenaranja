@@ -1,3 +1,4 @@
+import LogoIntro from "./components/LogoIntro.jsx"
 import { hoursForDay } from "./utils/daySettings.js"
 import { DaySettingsModal } from "./components/modals/DaySettingsModal.jsx"
 import { resizeDistances } from "./utils/resizeCardBounds.js"
@@ -120,6 +121,7 @@ export default function App() {
   // Sincronizar variables CSS dinámicas para fondo, opacidad y desenfoque de modales
   useEffect(() => {
     const overlayStyle = getModalOverlayStyle(config)
+    try { localStorage.setItem("pv:introTone", overlayStyle.background) } catch {}
     document.documentElement.style.setProperty("--modal-overlay-bg", overlayStyle.background)
     document.documentElement.style.setProperty("--modal-overlay-blur", overlayStyle.backdropFilter)
   }, [config?.modalTone, config?.modalOpacityLevel, config?.modalBlurLevel])
@@ -1652,8 +1654,12 @@ export default function App() {
     })
   }, [setAppointments])
 
+  const [showIntro, setShowIntro] = useState(() => Boolean(config?.logoIntro))
+  const intro = showIntro && <LogoIntro ready={loaded} onFinish={setShowIntro} />
+
   // Show loading only on very first load, not on session changes
   if (!loaded) {
+    if (showIntro) return <div className="pv-bg" style={{ height: "100vh" }}>{intro}</div>
     const isPremium = config?.premiumLoading ?? true
     return (
       <div style={{ position: "fixed", inset: 0, background: C.cream, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}>
@@ -1717,10 +1723,11 @@ export default function App() {
     )
   }
 
-  if (!session) return <Login onLogin={handleLogin} />
+  if (!session) return <>{intro}<Login onLogin={handleLogin} /></>
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: C.cream, fontFamily: "'Georgia','Times New Roman',serif", color: C.text, userSelect: draggingKey ? "none" : "auto" }}>
+      {intro}
       {exitOpen && (
         <Overlay onClose={cancelExit} registerBack={false}>
           <div role="dialog" aria-modal="true" aria-label="Confirmar salida" onClick={e => e.stopPropagation()} style={{ ...modalBox, boxSizing: "border-box", width: "min(380px, 100%)", borderRadius: 22, outline: "1px dashed rgba(184, 142, 60, .45)", outlineOffset: -8 }}>

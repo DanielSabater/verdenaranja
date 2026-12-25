@@ -461,7 +461,7 @@ export const AppHeader = memo(function AppHeader({
         <div className="header-left-container">
           {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
-            <button type="button" className={isMobile ? "brand-logo" : undefined} onClick={handleLogo} aria-label={logoAction} title={logoAction}
+            <button type="button" data-header-logo="" className={isMobile ? "brand-logo" : undefined} onClick={handleLogo} aria-label={logoAction} title={logoAction}
               aria-haspopup={isMobile ? "dialog" : undefined} aria-expanded={isMobile ? menuOpen : undefined}
               aria-controls={isMobile ? "mobile-navigation" : undefined} style={{ padding: 0, cursor: "pointer", width: 40, height: 40, borderRadius: "50%", background: "#fff", border: `1px solid ${C.greenMint}`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0, boxShadow: `0 2px 8px ${C.shadow}` }}>
               <img src="/logo.png" alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />

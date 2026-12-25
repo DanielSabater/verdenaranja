@@ -35,7 +35,7 @@ class ErrorBoundary extends React.Component {
 }
 
 const rootEl = document.getElementById('root')
-if (rootEl) rootEl.textContent = 'Iniciando app...'
+if (document.getElementById('intro-first')?.hidden) rootEl.textContent = 'Iniciando app...'
 
 createRoot(rootEl).render(
   <StrictMode>
