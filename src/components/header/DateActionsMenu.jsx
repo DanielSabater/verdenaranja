@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { C } from '../../constants/colors.js'
 import './DateActionsMenu.css'
 
-const POINTER_CLOSE_DELAY_MS = 2000
+const POINTER_CLOSE_DELAY_MS = 1000
 
 export function DateActionsMenu({ items, isLiquid, awayFromToday }) {
   const [open, setOpen] = useState(false)
